@@ -186,8 +186,7 @@ C_SRCDIRS += $(NUCLEI_SDK_SOC_COMMON)/Source/Stubs/libncrt
 endif
 
 ASM_SRCS += $(NUCLEI_SDK_SOC_COMMON)/Source/GCC/startup_t0_cluster2_core1.S \
-	        $(NUCLEI_SDK_SOC_COMMON)/Source/GCC/intexc_t0_cluster2_core1.S \
-			$(NUCLEI_SDK_SOC_COMMON)/Source/GCC/intexc_t0_cluster2_core1_s.S
+	        $(NUCLEI_SDK_SOC_COMMON)/Source/GCC/intexc_t0_cluster2_core1.S
 
 # Add extra board related source files and header files
 VALID_NUCLEI_SDK_SOC_BOARD := $(wildcard $(NUCLEI_SDK_SOC_BOARD))
