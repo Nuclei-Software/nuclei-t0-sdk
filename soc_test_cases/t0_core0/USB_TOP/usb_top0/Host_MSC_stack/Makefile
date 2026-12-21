@@ -1,0 +1,12 @@
+TARGET = Host_MSC_stack
+
+NUCLEI_SDK_ROOT = ../../../../..
+RTOS = FreeRTOS
+SRCDIRS = .
+
+INCDIRS = .
+MIDDLEWARE := CHERRYUSB FATFS
+
+COMMON_FLAGS += -DUSB_FATFS_ENABLE
+USB_MODE := host
+include $(NUCLEI_SDK_ROOT)/Build/Makefile.base

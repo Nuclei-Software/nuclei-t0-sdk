@@ -1,0 +1,30 @@
+.. _ctest_t0_cluster1_core1_hs_sdio_hs_sdio0_sdio_emmc_cpu:
+
+sdio_emmc_cpu
+=============
+
+Function description
+--------------------
+
+HS_SDIO0 initializes the eMMC, writes one 512-byte block of pattern data in CPU (polling) mode, reads it back and compares the data. The test runs sequentially in 1-line, 4-line and 8-line bus width.
+
+Test result
+-----------
+
+If the data read back equals the data written, the terminal prints "hs_sdio read write successfully with 1/4/8 line cpu mode", otherwise the fail one.
+
+IO Connection information
+-------------------------
+
+.. code-block:: text
+
+    Connect SDIO0_SDCLK      to EMMC_CLK
+    Connect SDIO0_SDCMD      to EMMC_CMD
+    Connect SDIO0_SDDATA0    to EMMC_DAT0
+    Connect SDIO0_SDDATA1    to EMMC_DAT1
+    Connect SDIO0_SDDATA2    to EMMC_DAT2
+    Connect SDIO0_SDDATA3    to EMMC_DAT3
+    Connect SDIO0_SDDATA4    to EMMC_DAT4
+    Connect SDIO0_SDDATA5    to EMMC_DAT5
+    Connect SDIO0_SDDATA6    to EMMC_DAT6
+    Connect SDIO0_SDDATA7    to EMMC_DAT7

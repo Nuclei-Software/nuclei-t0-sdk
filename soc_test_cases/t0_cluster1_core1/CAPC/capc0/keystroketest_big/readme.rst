@@ -1,0 +1,8 @@
+.. _ctest_t0_cluster1_core1_capc_capc0_keystroketest_big:
+
+keystroketest_big
+=================
+
+Function description: This test configures CAPC0 channel 4 on pin 151. The sample window is 256, filtering is bypassed, and the absolute thresholds are 15000, 22000, 29000, and 32000. All four absolute-threshold interrupts are enabled and expected in threshold order 0, 1, 2, and 3.
+
+Test result: On hart 0, the interrupt handler accumulates the sequence value to 10 after the fourth expected event, but immediately resets it to 0. The main loop waits for a value of 10, so the current implementation cannot reach its pass path. Other harts report "pass" immediately.

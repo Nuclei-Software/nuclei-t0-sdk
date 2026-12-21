@@ -1,0 +1,3 @@
+#!/bin/bash
+
+find . -name "*.o" -exec riscv64-unknown-linux-gnu-strip --strip-debug {} \; -exec riscv64-unknown-linux-gnu-ar rcs libtensorflow-microlite_nacc_n300f.a {} +

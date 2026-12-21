@@ -1,0 +1,33 @@
+# Dependencies for ONNX -> TFLite conversion (tflite_cli.py convert).
+#
+# IMPORTANT: install this file in a DEDICATED virtual environment.
+# onnx2tf 2.6.x requires Python >= 3.12 and pins numpy 2.x / TensorFlow 2.21,
+# which cannot be resolved together with the numpy<2 and tensorflow 2.13 pins
+# in requirements.txt. The analysis/codegen tools keep using that other
+# environment; only the convert command runs here.
+#
+# Install (from the tflite-tools directory):
+#   python -m venv .venv-onnx
+#   .venv-onnx/bin/python -m pip install -r requirements-onnx.txt       (Linux/macOS)
+#   .venv-onnx\Scripts\python -m pip install -r requirements-onnx.txt   (Windows)
+#
+# If your PyPI mirror does not carry onnx2tf 2.6.x yet, add
+# -i https://pypi.org/simple/ to the install command above.
+
+# ---- Base dependencies (needed by every subcommand) ----
+prettytable>=3.0
+pillow>=9.0
+opencv-python-headless>=4.6
+
+# ---- Optional feature dependencies ----
+# Only needed when the matching option is used (imported inside functions):
+#   analyze --plot      -> matplotlib
+matplotlib>=3.5
+scikit-learn>=1.0
+
+# onnx2tf + TensorFlow (the [tensorflow] extra pulls the required TF release).
+onnx2tf[tensorflow]>=2.6
+# Imported directly to read the ONNX graph inputs.
+onnx>=1.14
+# Used to build INT8 calibration data from images.
+pillow>=9.0

@@ -1,0 +1,12 @@
+TARGET = HS_SDIO_hs_sdio0_emmc_copy
+
+NUCLEI_SDK_ROOT = ../../../../..
+
+SRCDIRS = .
+
+INCDIRS = .
+
+MIDDLEWARE := FATFS SDMMC
+COMMON_FLAGS := -Os
+
+include $(NUCLEI_SDK_ROOT)/Build/Makefile.base

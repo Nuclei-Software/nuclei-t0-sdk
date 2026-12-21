@@ -1,0 +1,7 @@
+## NOTE
+- the eeprom driver is based on **24LC32A**, which is a **32K** eeprom chip; if you are using other eeprom chips, you will need to modify the driver configuration.
+- the capacity configuration is in `eeprom.h`: define one `EEPROM_MODEL_24LCxx` macro (in `eeprom.h` or from the build system, e.g. `-DEEPROM_MODEL_24LC64`) to select the chip; without any macro the driver keeps the **24LC32A** defaults.
+- the model selection sets `EEPROM_CAPACITY_BYTES`, `EEPROM_ADDR_BYTES` (1 or 2 internal address bytes) and `EEPROM_PAGE_SIZE`; the driver sends the high address byte only for the models with two address bytes.
+- the models with one address byte extend their range through the block bits of the slave address, so select another `EEPROM_BLOCKx_ADDRESS` as `EEPROM_ADDR` (override it from the build system) to access the upper blocks.
+- the largest supported model is **24LC512** (512Kbit), because the driver API uses a `uint16_t` internal address.
+- every wait of the driver is bounded by `EEPROM_TIMEOUT_VAL` (defaults to the `I2C_TIMEOUT_VAL` of the I2C driver) and the driver functions return `EEPROM_StateTypedef`; the driver checks the status returned by the I2C driver and its own status polling, and on a timeout the bus is released and `EEPROM_TIMEOUT` is returned instead of blocking forever.

@@ -1,0 +1,12 @@
+TARGET = SDIO_sdio0_sdio_sdcard_dma
+
+NUCLEI_SDK_ROOT = ../../../../..
+
+SRCDIRS = .
+
+INCDIRS = .
+
+MIDDLEWARE := SDMMC
+COMMON_FLAGS := -Os
+
+include $(NUCLEI_SDK_ROOT)/Build/Makefile.base

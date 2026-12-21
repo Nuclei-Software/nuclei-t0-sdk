@@ -1,0 +1,81 @@
+## Package Base Information
+name: bsp-t0_cluster1_core1_t0_eval
+owner: nuclei
+description: Nuclei T0 Evaluation Board Support Package
+type: bsp
+keywords:
+  - board
+  - risc-v
+  - nuclei
+license: Apache-2.0
+homepage: https://doc.corp.nucleisys.com/ecochip_t0/zh_CN/html/board_manual/core_board/index.html
+
+packinfo:
+  vendor: t0
+  name: Nuclei T0 Evaluation Board
+  doc:
+    website: https://doc.corp.nucleisys.com/ecochip_t0/zh_CN/html/board_manual/core_board/index.html
+
+## Package Dependency
+dependencies:
+  - name: ssp-t0_cluster1_core1
+    version:
+
+## Package Configurations
+configuration:
+  download_mode:
+    default_value: flashxip2
+    type: choice
+    global: true
+    description: Download/Run Mode
+    choices:
+      - name: flashxip2
+        description: flashxip2 download mode
+      - name: flash2
+        description: flash2 download mode
+      - name: sram
+        description: sram download mode
+
+## Source Code Management
+codemanage:
+  installdir: t0_eval
+  copyfiles:
+    - path: ["Source/", "Include/", "openocd_t0_cluster1_core1.cfg"]
+  incdirs:
+    - path: ["Include/"]
+
+## Set Configuration for other packages
+setconfig:
+  - config: nmsislibarch
+    value: ${nuclei_core.arch}$(join(${nuclei_archext},''))
+
+## Debug Configuration for this board
+debugconfig:
+  - type: openocd
+    description: Nuclei OpenOCD
+    configs:
+      - key: config
+        value: "openocd_t0_cluster1_core1.cfg"
+  - type: jlink
+    description: Segger Jlink
+    configs:
+       - key: device_name
+         value: # if leave empty, it will try riscv_arch conversion, otherwise it will directly using this value
+       - key: riscv_arch
+         value: ${nuclei_core.arch} # arch to device name conversion happened in IDE, eg. rv32imac -> N305
+       - key: interface
+         value: jtag # jtag or cjtag
+       - key: speed
+         value: auto  # auto, adaptive, fixed value(KHz) such as 1000
+
+buildconfig:
+  - type: gcc
+    linkscript:
+      - script: "Source/GCC/gcc_t0_cluster1_core1_${download_mode}.ld"
+    common_flags:
+      - flags:
+    common_defines:
+      - defines: DOWNLOAD_MODE=DOWNLOAD_MODE_$(upper(${download_mode}))
+      - defines: DOWNLOAD_MODE_STRING=\"$(upper(${download_mode}))\"
+      - defines: VECTOR_TABLE_REMAPPED
+        condition: $( ${download_mode} == "flash2" )

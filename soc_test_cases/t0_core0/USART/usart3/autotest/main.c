@@ -1,0 +1,94 @@
+/**
+ * @file main.c
+ * @brief USART autotest test.
+ */
+
+#include <stdio.h>
+#include "t0_sdk_hal.h"
+
+#define USART_ARR_SIZE                     10
+
+uint16_t g_usart3_send_buffer[USART_ARR_SIZE] = {0x101, 0x102, 0x103, 0x104, 0x105, 0x106, 0x107, 0x108, 0x109, 0x10a};
+uint16_t g_usart3_receive_buffer[USART_ARR_SIZE] = {0};
+
+/**
+ * @brief Compare two buffers element by element.
+ *
+ * @param src Source buffer containing at least length elements.
+ * @param dst Comparison buffer containing at least length elements.
+ * @param length Number of buffer elements to compare; zero compares no elements.
+ *
+ * @return SUCCESS if all compared elements match; ERROR on the first mismatch.
+ */
+ErrStatus usart_memory_compare(uint16_t *src, uint16_t *dst, uint16_t length)
+{
+    while (length--) {
+        if (*src++ != *dst++) {
+            return ERROR;
+        }
+    }
+    return SUCCESS;
+}
+
+/* USART PAD CONFIG */
+
+/* USART IOF LOOPBACK */
+/**
+ * @brief Run the autotest test.
+ */
+void main(void)
+{
+#if defined(__DCACHE_PRESENT) && __DCACHE_PRESENT == 1
+    DisableDCache();
+#endif
+#ifdef MISC_HAS_USART3_HAS_CLK
+    usart3_clk_en(ENABLE);
+#endif
+#ifdef MISC_HAS_USART3_RST
+    usart3_set_rst(DISABLE);
+    usart3_set_rst(ENABLE);
+#endif
+
+#ifdef MISC_HAS_USART4_HAS_CLK
+    usart4_clk_en(ENABLE);
+#endif
+#ifdef MISC_HAS_USART4_RST
+    usart4_set_rst(DISABLE);
+    usart4_set_rst(ENABLE);
+#endif
+
+    board_usart3_init();
+
+    USART_InitTypeDef usart_init_t = {0};
+    usart_struct_init(&usart_init_t);
+    usart_init_t.USART_BaudRate = 115200;
+    usart_init_t.USART_WordLength = USART_SETUP_BIT_LENGTH_9;
+    usart_init_t.USART_StopBits = USART_SETUP_CFG_STOP_BIT_1BIT;
+    usart_init_t.USART_TX_CTL = USART_TXCTRL_TXEN_ENABLE;
+    usart_init_t.USART_RX_CTL = USART_RXCTRL_RXEN_ENABLE;
+    usart_init_t.USART_Parity = USART_SETUP_PARITY_EN_DISABLE;
+    usart_init_t.USART_HardwareFlowControl = USART_SETUP_RTSE_DISABLE | USART_SETUP_CTSE_DISABLE;
+    usart_init(USART3, &usart_init_t);
+
+    int i = 0, state0 = 0;
+    usart_clean_fifo_rx(USART3);
+    usart_clean_fifo_tx(USART3);
+    while (usart_get_txctrl_status(USART3, USART_TXCTRL_CLR)) {
+    }
+    while (usart_get_rxctrl_status(USART3, USART_RXCTRL_CLR)) {
+    }
+    do {
+        usart_send9_bit(USART3, g_usart3_send_buffer[i]);
+        g_usart3_receive_buffer[i] = usart_receive9_bit(USART3);
+    } while ((++i) < USART_ARR_SIZE);
+    state0 = usart_memory_compare(g_usart3_send_buffer, g_usart3_receive_buffer, USART_ARR_SIZE);
+
+    if (state0) {
+        simulation_pass();
+    } else {
+        simulation_fail();
+    }
+
+    while (1) {
+    }
+}

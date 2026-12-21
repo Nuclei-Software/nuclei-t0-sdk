@@ -1,0 +1,19 @@
+*.i*
+*.o*
+*.d*
+*.elf*
+*.diss*
+*.dasm*
+*.map*
+*.bin*
+*.log*
+*.hex*
+*.srec*
+*.zip
+*.pyc
+.vscode
+
+
+# Generated from pretrained_models/*.tflite by xxd -i, see README_tflm.md
+examples/resnet50v2/src/resnet50_v2_224_int8.cc
+examples/tiny_yolo_v2/src/tiny_yolo_v2_224_int8.cc

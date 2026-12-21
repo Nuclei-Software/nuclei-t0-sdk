@@ -1,0 +1,315 @@
+/*
+ * Copyright (C) 2010-2022 Arm Limited or its affiliates.
+ * Copyright (c) 2020 Nuclei Limited. All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the License); you may
+ * not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an AS IS BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* ----------------------------------------------------------------------
+ * Project:      NMSIS NN Library
+ * Title:        riscv_elementwise_mul_s8
+ * Description:  Element wise multiplication
+ *
+ * $Date:        3 Februari 2022
+ * $Revision:    V.1.1.0
+ *
+ * Target Processor: RISC-V Cores
+ *
+ * -------------------------------------------------------------------- */
+
+/**
+ *  @ingroup groupNN
+ */
+
+/**
+ * @addtogroup BasicMath
+ * @{
+ */
+
+#ifdef USE_NACC
+#include "nuclei_sdk_hal.h"
+#include "riscv_nnfunctions.h"
+#include "riscv_nnsupportfunctions.h"
+
+#define DEBUG 0
+#define LAYER_NUM 0
+
+int32_t element_mul_layer_num = 0;
+
+/**
+ * @brief s8 element wise multiplication of two vectors
+ *
+ * @note   Refer header file for details.
+ *
+ */
+riscv_nmsis_nn_status riscv_elementwise_mul_s8(const int8_t *input_1_vect,
+                                  const int8_t *input_2_vect,
+                                  const int32_t input_1_offset,
+                                  const int32_t input_2_offset,
+                                  int8_t *output,
+                                  const int32_t out_offset,
+                                  const int32_t out_mult,
+                                  const int32_t out_shift,
+                                  const int32_t out_activation_min,
+                                  const int32_t out_activation_max,
+                                  const int32_t input1_ndims,
+                                  const int32_t *input1_dims,
+                                  const int32_t *input2_dims,
+                                  const int32_t broadcast_flag)
+{
+    int32_t input1_block_size, input2_block_size;
+
+    input1_block_size = input1_dims[0] * input1_dims[1] * input1_dims[2] * input1_dims[3];
+    input2_block_size = input2_dims[0] * input2_dims[1] * input2_dims[2] * input2_dims[3];
+
+    int32_t block_size = input1_block_size;
+    element_mul_layer_num++;
+#ifdef NACC_ELEMENT_MUL_ALT
+  extern NACC_HandleTypeDef nacc_hdl;
+  extern void nacc_waiting_full_trans_done(void);
+  extern void nacc_clk_en_and_rst(void);
+
+  if (element_mul_layer_num >= 0) {
+
+    nacc_clk_en_and_rst();
+    int H, W, C;
+    H = input1_dims[1];
+    W = input1_dims[2];
+    C = input1_dims[3];
+
+    /* Register base address */
+    nacc_hdl.reg = NACC0;
+    nacc_hdl.FcnOps = NACC_ELEMENT_MUL;
+    /* Input feature image configuration */
+    nacc_hdl.InFm.addrL = ADDR32(input_1_vect);
+    nacc_hdl.InFm.dims.h = H;
+    nacc_hdl.InFm.dims.w = W;
+    nacc_hdl.InFm.dims.c = C;
+    /* Output feature image configuration */
+    nacc_hdl.OutFm.addrL = ADDR32(output);
+    nacc_hdl.OutFm.dims.h = H;
+    nacc_hdl.OutFm.dims.w = W;
+    nacc_hdl.OutFm.dims.c = C;
+    /* Kernel configuration */
+    nacc_hdl.Kernel.addrL = ADDR32(input_2_vect);
+    nacc_hdl.Kernel.dims.h = 1;
+    nacc_hdl.Kernel.dims.w = 1;
+
+    nacc_hdl.Kernel.dilation.h = 1;
+    nacc_hdl.Kernel.dilation.w = 1;
+    nacc_hdl.Kernel.stride.h = 1;
+    nacc_hdl.Kernel.stride.w = 1;
+
+    nacc_hdl.Broadcast.data_in_type = 0;
+    nacc_hdl.Broadcast.data_out_type = 0;
+
+    /* Note: when nacc_num = 1, 3, 7.., only support no broadcast or broadcast fm_ch or broadcast_fix_data */
+    if (broadcast_flag == -1 || broadcast_flag == 0 || broadcast_flag == 3) {
+        nacc_hdl.Broadcast.nacc_num = BASIC_BROADCAST_NUM;
+    } else {
+        nacc_hdl.Broadcast.nacc_num = 0;
+    }
+
+    if (nacc_hdl.Broadcast.nacc_num == 0 || H <= BASIC_BROADCAST_NUM) {
+        nacc_hdl.Broadcast.nacc_mode = 0;
+    } else {
+        nacc_hdl.Broadcast.nacc_mode = 2;
+    }
+
+    nacc_hdl.ConParams.element.input_1_offset = input_1_offset;
+    nacc_hdl.ConParams.element.input_2_offset = input_2_offset;
+    nacc_hdl.ConParams.element.element_mode = ELEMENT_MODE_MUL;
+    nacc_hdl.ConParams.element.element_broadcast_mode = broadcast_flag;
+
+    /* Conv params configuration */
+    nacc_hdl.ConParams.input_offset = 0;
+    nacc_hdl.ConParams.output_offset = out_offset;
+    nacc_hdl.ConParams.padding.h = 0;
+    nacc_hdl.ConParams.padding.w = 0;
+
+    nacc_hdl.ConParams.out_act.min = out_activation_min;
+    nacc_hdl.ConParams.out_act.max = out_activation_max;
+
+    nacc_hdl.ConParams.actmode.mode = ACT_MODE_NONE;
+    nacc_hdl.ConParams.actmode.para = 0;
+
+    nacc_hdl.Bias.bias_en = NACC_REG_NACC_CTRL_BIAS_EN_DISABLE;
+
+    nacc_hdl.QuantParams.mult_val = out_mult;
+    nacc_hdl.QuantParams.shift_val = out_shift;
+
+    nacc_hdl.QuantParams.quant_en = NACC_REG_NACC_CTRL_QUANT_EN_ENABLE;
+
+    int8_t ret = nacc_init(&nacc_hdl);
+    if (ret != 0) {
+        NSDK_DEBUG("element mul fall back to scalar!\r\n");
+        goto scalar_handler;
+    }
+    /* Enable calculation done interrupt */
+    nacc_it_config(&nacc_hdl, ENABLE, NACC_REG_NACC_INT_EN_FULL_TRANS_DONE_INTR_EN);
+
+    MFlushInvalDCache();
+    DisableDCache();
+    /* Update kernel & feature imgae data, and enable NACC */
+    nacc_fcn_start(&nacc_hdl);
+
+    nacc_waiting_full_trans_done();
+
+    EnableDCache();
+#if DEBUG
+    if (element_mul_layer_num == LAYER_NUM) {
+        printf("nacc element mul layer = %d broadcast_flag = %d\r\n", element_mul_layer_num, broadcast_flag);
+        printf("input1_block_size = %d, input2_block_size = %d \r\n", input1_block_size, input2_block_size);
+        printf("input1_h = %d, input1_w = %d, input1_c = %d\r\n", input1_dims[1],  input1_dims[2],  input1_dims[3]);
+        printf("input2_h = %d, input2_w = %d, input2_c = %d\r\n",  input2_dims[1],  input2_dims[2],  input2_dims[3]);
+        printf("out_activation_min = %d, out_activation_max = %d\r\n", out_activation_min, out_activation_max);
+        printf("input_1_offset = %d\r\n", input_1_offset);
+        printf("input_2_offset = %d\n", input_2_offset);
+        printf("out_offset = %d\r\n", out_offset);
+        printf("out_mult = 0x%x, out_shift = 0x%x\r\n", out_mult, out_shift);
+
+        printf("input_1_vect(%d):\n", input1_block_size);
+        for (int i = 0; i < input1_block_size; i++) {
+            printf("0x%x,\n", (uint8_t)input_1_vect[i]);
+        }
+        printf("\r\n");
+        printf("input_2_vect(%d):\n", input2_block_size);
+        for (int i = 0; i < input2_block_size; i++) {
+            printf("0x%x,\n", (uint8_t)input_2_vect[i]);
+        }
+        printf("\r\n");
+        printf("output(%d):\n", input1_block_size);
+        for (int i = 0; i < input1_block_size; i++) {
+            printf("0x%x,\n", (uint8_t)output[i]);
+        }
+        printf("\r\n");
+        printf("Nacc regs:\r\n");
+        for (int i = 0; i < 0xFF; i += 4) {
+            printf("reg_addr = %x, reg = %x\r\n", i, *(uint32_t *)(NACC0_BASE + i));
+        }
+    }
+#endif
+
+} else
+#endif  /* #ifdef NACC_ELEMENT_MUL_ALT*/
+  {
+scalar_handler:
+#if DEBUG
+        int8_t *pinput_1_vect = input_1_vect;
+        int8_t *pinput_2_vect = input_2_vect;
+        int8_t *poutput = output;
+#endif
+    if (broadcast_flag != -1) { // broadcast mul
+        int n1 = input1_dims[0];
+        int h1 = input1_dims[1];
+        int w1 = input1_dims[2];
+        int c1 = input1_dims[3];
+
+        int n2 = input2_dims[0];
+        int h2 = input2_dims[1];
+        int w2 = input2_dims[2];
+        int c2 = input2_dims[3];
+        int32_t mul_res = 0;
+        for (int n = 0; n < n1; n++) {
+            for (int h = 0; h < h1; h++) {
+                for (int w = 0; w < w1; w++) {
+                    for (int c = 0; c < c1; c++) {
+                        int idx1 = ((n) * h1 + h) * w1 * c1 + (w) * c1 + c;
+
+                        int n2_idx = (n2 == 1) ? 0 : n;
+                        int h2_idx = (h2 == 1) ? 0 : h;
+                        int w2_idx = (w2 == 1) ? 0 : w;
+                        int c2_idx = (c2 == 1) ? 0 : c;
+
+                        int idx2 = ((n2_idx) * h2 + h2_idx) * w2 * c2 + (w2_idx) * c2 + c2_idx;
+                        int32_t input_1 = input_1_vect[idx1] + input_1_offset;
+                        int32_t input_2 = input_2_vect[idx2] + input_2_offset;
+
+                        mul_res = input_1 * input_2;
+                        mul_res = riscv_nn_requantize(mul_res, out_mult, out_shift) + out_offset;
+
+                        mul_res = MAX(mul_res, out_activation_min);
+                        mul_res = MIN(mul_res, out_activation_max);
+
+                        *output++ = (q7_t)mul_res;
+                    }
+                }
+            }
+        }
+    } else {
+        int32_t loop_count;
+        int32_t input_1;
+        int32_t input_2;
+        int32_t mul_res;
+
+        loop_count = block_size;
+
+        while (loop_count > 0)
+        {
+            /* C = A * B */
+
+            input_1 = *input_1_vect++ + input_1_offset;
+            input_2 = *input_2_vect++ + input_2_offset;
+
+            mul_res = input_1 * input_2;
+            mul_res = riscv_nn_requantize(mul_res, out_mult, out_shift) + out_offset;
+
+            mul_res = MAX(mul_res, out_activation_min);
+            mul_res = MIN(mul_res, out_activation_max);
+
+            *output++ = (q7_t)mul_res;
+
+            /* Decrement loop counter */
+            loop_count--;
+        }
+  }
+
+#if DEBUG
+    if (element_mul_layer_num == LAYER_NUM) {
+        printf("c element mul layer = %d broadcast_flag = %d\r\n", element_mul_layer_num, broadcast_flag);
+        printf("input1_block_size = %d, input2_block_size = %d\r\n", input1_block_size, input2_block_size);
+        printf("input1_h = %d, input1_w = %d, input1_c = %d\r\n", input1_dims[1],  input1_dims[2],  input1_dims[3]);
+        printf("input2_h = %d, input2_w = %d, input2_c = %d\r\n",  input2_dims[1],  input2_dims[2],  input2_dims[3]);
+        printf("out_activation_min = %d, out_activation_max = %d\r\n", out_activation_min, out_activation_max);
+        printf("input_1_offset = %d\r\n", input_1_offset);
+        printf("input_2_offset = %d\r\n", input_2_offset);
+        printf("out_offset = %d\r\n", out_offset);
+        printf("out_mult = 0x%x, out_shift = 0x%x\r\n", out_mult, out_shift);
+
+        printf("input_1_vect(%d):\n", input1_block_size);
+        for (int i = 0; i < input1_block_size; i++) {
+            printf("0x%x,\n", (uint8_t)pinput_1_vect[i]);
+        }
+        printf("\r\n");
+        printf("input_2_vect(%d):\n", input2_block_size);
+        for (int i = 0; i < input2_block_size; i++) {
+            printf("0x%x,\n", (uint8_t)pinput_2_vect[i]);
+        }
+        printf("\r\n");
+        printf("output(%d):\n", input1_block_size);
+        for (int i = 0; i < input1_block_size; i++) {
+            printf("0x%x,\n", (uint8_t)poutput[i]);
+        }
+    }
+#endif
+  }
+
+  return RISCV_NMSIS_NN_SUCCESS;
+}
+
+#endif /* #ifdef USE_NACC */
+/**
+ * @} end of BasicMath group
+ */

@@ -1,0 +1,3539 @@
+/*!
+    \file    t0_eval.c
+    \brief   firmware functions to manage COM ports
+
+    \version V1.0.0,
+*/
+
+#include "t0_sdk_hal.h"
+#include "t0_usart.h"
+
+#include "t0_lgpio.h"
+
+#include <stdio.h>
+
+/* PMA region attribute bits. NMSIS only exports these when __PMA_PRESENT is
+ * defined, which is not the case for the default board build flags. */
+#ifndef PMA_REGION_TYPE_NC
+#define PMA_REGION_TYPE_NC                  (1UL << 2)
+#endif
+#ifndef PMA_REGION_ENA
+#define PMA_REGION_ENA                      (1UL << 0)
+#endif
+
+/* Bounds of the noncacheable region defined in the linker script. Weak so
+ * board builds using other linker scripts can still link this file. */
+extern unsigned char __noncacheable_base[] __attribute__((weak));
+extern unsigned char __noncacheable_size[] __attribute__((weak));
+
+/*!
+    \brief      configure PMA to mark the noncacheable memory region as non-cacheable
+    \param[in]  none
+    \param[out] none
+    \retval     none
+*/
+void board_init_pmp(void)
+{
+    unsigned long mask, base;
+
+    if (!__noncacheable_base || !__noncacheable_size) {
+        return;
+    }
+
+    mask = ~((unsigned long)__noncacheable_size - 1);
+    base = (unsigned long)__noncacheable_base | PMA_REGION_TYPE_NC | PMA_REGION_ENA;
+
+    __RV_CSR_WRITE(CSR_MATTRI0_BASE, 0);
+    __RV_CSR_WRITE(CSR_MATTRI0_MASK, mask);
+    __RV_CSR_WRITE(CSR_MATTRI0_BASE, base);
+    __FENCE_I();
+}
+
+/* Weak so test cases that define their own iomux_config still override it. */
+void iomux_config(void) __attribute__((weak));
+void iomux_config(void)
+{
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD111, PAD111, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD111, PAD111, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD112, PAD112, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD112, PAD112, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD113, PAD113, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD113, PAD113, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD114, PAD114, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD114, PAD114, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD115, PAD115, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD115, PAD115, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD116, PAD116, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD116, PAD116, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD117, PAD117, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD117, PAD117, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD118, PAD118, 2, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD118, PAD118, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_XRSTN_PAD_IOF_OVAL, 120, 2, 0, 0);
+
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD106, PAD106, 2, 0, 0);
+
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD108, PAD108, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, PAD107, PAD107, 2, 0, 0);
+
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, PAD110, PAD110, 2, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for DISP0 used by the DISP test cases
+ */
+void board_disp0_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 95, 95, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 94, 94, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 97, 97, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 96, 96, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 105, 105, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 104, 104, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 103, 103, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 102, 102, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 101, 101, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 100, 100, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 99, 99, 2, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, 98, 98, 2, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN2_IOF_OVAL, DISP0_DISP_GREEN2_PAD_SEL, DISP0_DISP_GREEN2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN3_IOF_OVAL, DISP0_DISP_GREEN3_PAD_SEL, DISP0_DISP_GREEN3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN4_IOF_OVAL, DISP0_DISP_GREEN4_PAD_SEL, DISP0_DISP_GREEN4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN5_IOF_OVAL, DISP0_DISP_GREEN5_PAD_SEL, DISP0_DISP_GREEN5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN6_IOF_OVAL, DISP0_DISP_GREEN6_PAD_SEL, DISP0_DISP_GREEN6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN7_IOF_OVAL, DISP0_DISP_GREEN7_PAD_SEL, DISP0_DISP_GREEN7_HS_SEL, 0, 0);
+
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE0_IOF_OVAL, DISP0_DISP_BLUE0_PAD_SEL, DISP0_DISP_BLUE0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE1_IOF_OVAL, DISP0_DISP_BLUE1_PAD_SEL, DISP0_DISP_BLUE1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE2_IOF_OVAL, DISP0_DISP_BLUE2_PAD_SEL, DISP0_DISP_BLUE2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE3_IOF_OVAL, DISP0_DISP_BLUE3_PAD_SEL, DISP0_DISP_BLUE3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE4_IOF_OVAL, DISP0_DISP_BLUE4_PAD_SEL, DISP0_DISP_BLUE4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE5_IOF_OVAL, DISP0_DISP_BLUE5_PAD_SEL, DISP0_DISP_BLUE5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE6_IOF_OVAL, DISP0_DISP_BLUE6_PAD_SEL, DISP0_DISP_BLUE6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE7_IOF_OVAL, DISP0_DISP_BLUE7_PAD_SEL, DISP0_DISP_BLUE7_HS_SEL, 0, 0);
+}
+
+/* ===== Board IOMUX Init Functions (auto-generated) ===== */
+
+/**
+ * \brief  IOMUX init for: USART8
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart8_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART8_TX_IOF_OVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_RX_IOF_IVAL,USART8_RX_PAD_SEL,USART8_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER1_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER1_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_IVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_OVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART3
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart3_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_TX_IOF_OVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_RX_IOF_IVAL,USART3_RX_PAD_SEL,USART3_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_IVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_IVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_IVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER6_TIM_CH1N_PAD_SEL,ADVANCED_TIMER6_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2N_PAD_SEL,ADVANCED_TIMER6_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3N_PAD_SEL,ADVANCED_TIMER6_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_OVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: CAPC0
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_capc0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,CAPC0_CH0_IOF_IVAL,CAPC0_CAPC_CH0_PAD_PAD_SEL,CAPC0_CH0_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced8_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER8_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER8_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER8_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER8_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_OVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_OVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_OVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_OVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_IVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_IVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_IVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER12_TIM_CH1N_PAD_SEL,ADVANCED_TIMER12_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2N_PAD_SEL,ADVANCED_TIMER12_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3N_PAD_SEL,ADVANCED_TIMER12_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_OVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART12
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart12_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART12_TX_IOF_OVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_RX_IOF_IVAL,USART12_RX_PAD_SEL,USART12_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced6_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER6_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER6_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER6_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER6_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_OVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_OVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: GMC0
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_gmc0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_0_IOF_OVAL, GMC0_GMC_ADDR_0_PAD_SEL, GMC0_GMC_ADDR_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_1_IOF_OVAL, GMC0_GMC_ADDR_1_PAD_SEL, GMC0_GMC_ADDR_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_2_IOF_OVAL, GMC0_GMC_ADDR_2_PAD_SEL, GMC0_GMC_ADDR_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_3_IOF_OVAL, GMC0_GMC_ADDR_3_PAD_SEL, GMC0_GMC_ADDR_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_4_IOF_OVAL, GMC0_GMC_ADDR_4_PAD_SEL, GMC0_GMC_ADDR_4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_5_IOF_OVAL, GMC0_GMC_ADDR_5_PAD_SEL, GMC0_GMC_ADDR_5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_6_IOF_OVAL, GMC0_GMC_ADDR_6_PAD_SEL, GMC0_GMC_ADDR_6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_7_IOF_OVAL, GMC0_GMC_ADDR_7_PAD_SEL, GMC0_GMC_ADDR_7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_8_IOF_OVAL, GMC0_GMC_ADDR_8_PAD_SEL, GMC0_GMC_ADDR_8_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_9_IOF_OVAL, GMC0_GMC_ADDR_9_PAD_SEL, GMC0_GMC_ADDR_9_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_10_IOF_OVAL, GMC0_GMC_ADDR_10_PAD_SEL, GMC0_GMC_ADDR_10_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_11_IOF_OVAL, GMC0_GMC_ADDR_11_PAD_SEL, GMC0_GMC_ADDR_11_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_12_IOF_OVAL, GMC0_GMC_ADDR_12_PAD_SEL, GMC0_GMC_ADDR_12_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_13_IOF_OVAL, GMC0_GMC_ADDR_13_PAD_SEL, GMC0_GMC_ADDR_13_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_14_IOF_OVAL, GMC0_GMC_ADDR_14_PAD_SEL, GMC0_GMC_ADDR_14_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_15_IOF_OVAL, GMC0_GMC_ADDR_15_PAD_SEL, GMC0_GMC_ADDR_15_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_16_IOF_OVAL, GMC0_GMC_ADDR_16_PAD_SEL, GMC0_GMC_ADDR_16_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_17_IOF_OVAL, GMC0_GMC_ADDR_17_PAD_SEL, GMC0_GMC_ADDR_17_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_18_IOF_OVAL, GMC0_GMC_ADDR_18_PAD_SEL, GMC0_GMC_ADDR_18_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_19_IOF_OVAL, GMC0_GMC_ADDR_19_PAD_SEL, GMC0_GMC_ADDR_19_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_20_IOF_OVAL, GMC0_GMC_ADDR_20_PAD_SEL, GMC0_GMC_ADDR_20_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_21_IOF_OVAL, GMC0_GMC_ADDR_21_PAD_SEL, GMC0_GMC_ADDR_21_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_22_IOF_OVAL, GMC0_GMC_ADDR_22_PAD_SEL, GMC0_GMC_ADDR_22_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_23_IOF_OVAL, GMC0_GMC_ADDR_23_PAD_SEL, GMC0_GMC_ADDR_23_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_24_IOF_OVAL, GMC0_GMC_ADDR_24_PAD_SEL, GMC0_GMC_ADDR_24_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_25_IOF_OVAL, GMC0_GMC_ADDR_25_PAD_SEL, GMC0_GMC_ADDR_25_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_0_IOF_IVAL, GMC0_GMC_DQ_0_PAD_SEL, GMC0_GMC_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_0_IOF_OVAL, GMC0_GMC_DQ_0_PAD_SEL, GMC0_GMC_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_1_IOF_IVAL, GMC0_GMC_DQ_1_PAD_SEL, GMC0_GMC_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_1_IOF_OVAL, GMC0_GMC_DQ_1_PAD_SEL, GMC0_GMC_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_2_IOF_IVAL, GMC0_GMC_DQ_2_PAD_SEL, GMC0_GMC_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_2_IOF_OVAL, GMC0_GMC_DQ_2_PAD_SEL, GMC0_GMC_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_3_IOF_IVAL, GMC0_GMC_DQ_3_PAD_SEL, GMC0_GMC_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_3_IOF_OVAL, GMC0_GMC_DQ_3_PAD_SEL, GMC0_GMC_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_4_IOF_IVAL, GMC0_GMC_DQ_4_PAD_SEL, GMC0_GMC_DQ_4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_4_IOF_OVAL, GMC0_GMC_DQ_4_PAD_SEL, GMC0_GMC_DQ_4_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_5_IOF_IVAL, GMC0_GMC_DQ_5_PAD_SEL, GMC0_GMC_DQ_5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_5_IOF_OVAL, GMC0_GMC_DQ_5_PAD_SEL, GMC0_GMC_DQ_5_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_6_IOF_IVAL, GMC0_GMC_DQ_6_PAD_SEL, GMC0_GMC_DQ_6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_6_IOF_OVAL, GMC0_GMC_DQ_6_PAD_SEL, GMC0_GMC_DQ_6_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_7_IOF_IVAL, GMC0_GMC_DQ_7_PAD_SEL, GMC0_GMC_DQ_7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_7_IOF_OVAL, GMC0_GMC_DQ_7_PAD_SEL, GMC0_GMC_DQ_7_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_8_IOF_IVAL, GMC0_GMC_DQ_8_PAD_SEL, GMC0_GMC_DQ_8_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_8_IOF_OVAL, GMC0_GMC_DQ_8_PAD_SEL, GMC0_GMC_DQ_8_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_9_IOF_IVAL, GMC0_GMC_DQ_9_PAD_SEL, GMC0_GMC_DQ_9_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_9_IOF_OVAL, GMC0_GMC_DQ_9_PAD_SEL, GMC0_GMC_DQ_9_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_10_IOF_IVAL, GMC0_GMC_DQ_10_PAD_SEL, GMC0_GMC_DQ_10_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_10_IOF_OVAL, GMC0_GMC_DQ_10_PAD_SEL, GMC0_GMC_DQ_10_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_11_IOF_IVAL, GMC0_GMC_DQ_11_PAD_SEL, GMC0_GMC_DQ_11_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_11_IOF_OVAL, GMC0_GMC_DQ_11_PAD_SEL, GMC0_GMC_DQ_11_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_12_IOF_IVAL, GMC0_GMC_DQ_12_PAD_SEL, GMC0_GMC_DQ_12_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_12_IOF_OVAL, GMC0_GMC_DQ_12_PAD_SEL, GMC0_GMC_DQ_12_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_13_IOF_IVAL, GMC0_GMC_DQ_13_PAD_SEL, GMC0_GMC_DQ_13_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_13_IOF_OVAL, GMC0_GMC_DQ_13_PAD_SEL, GMC0_GMC_DQ_13_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_14_IOF_IVAL, GMC0_GMC_DQ_14_PAD_SEL, GMC0_GMC_DQ_14_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_14_IOF_OVAL, GMC0_GMC_DQ_14_PAD_SEL, GMC0_GMC_DQ_14_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_15_IOF_IVAL, GMC0_GMC_DQ_15_PAD_SEL, GMC0_GMC_DQ_15_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_15_IOF_OVAL, GMC0_GMC_DQ_15_PAD_SEL, GMC0_GMC_DQ_15_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_16_IOF_IVAL, GMC0_GMC_DQ_16_PAD_SEL, GMC0_GMC_DQ_16_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_16_IOF_OVAL, GMC0_GMC_DQ_16_PAD_SEL, GMC0_GMC_DQ_16_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_17_IOF_IVAL, GMC0_GMC_DQ_17_PAD_SEL, GMC0_GMC_DQ_17_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_17_IOF_OVAL, GMC0_GMC_DQ_17_PAD_SEL, GMC0_GMC_DQ_17_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_18_IOF_IVAL, GMC0_GMC_DQ_18_PAD_SEL, GMC0_GMC_DQ_18_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_18_IOF_OVAL, GMC0_GMC_DQ_18_PAD_SEL, GMC0_GMC_DQ_18_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_19_IOF_IVAL, GMC0_GMC_DQ_19_PAD_SEL, GMC0_GMC_DQ_19_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_19_IOF_OVAL, GMC0_GMC_DQ_19_PAD_SEL, GMC0_GMC_DQ_19_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_20_IOF_IVAL, GMC0_GMC_DQ_20_PAD_SEL, GMC0_GMC_DQ_20_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_20_IOF_OVAL, GMC0_GMC_DQ_20_PAD_SEL, GMC0_GMC_DQ_20_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_21_IOF_IVAL, GMC0_GMC_DQ_21_PAD_SEL, GMC0_GMC_DQ_21_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_21_IOF_OVAL, GMC0_GMC_DQ_21_PAD_SEL, GMC0_GMC_DQ_21_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_22_IOF_IVAL, GMC0_GMC_DQ_22_PAD_SEL, GMC0_GMC_DQ_22_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_22_IOF_OVAL, GMC0_GMC_DQ_22_PAD_SEL, GMC0_GMC_DQ_22_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_23_IOF_IVAL, GMC0_GMC_DQ_23_PAD_SEL, GMC0_GMC_DQ_23_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_23_IOF_OVAL, GMC0_GMC_DQ_23_PAD_SEL, GMC0_GMC_DQ_23_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_24_IOF_IVAL, GMC0_GMC_DQ_24_PAD_SEL, GMC0_GMC_DQ_24_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_24_IOF_OVAL, GMC0_GMC_DQ_24_PAD_SEL, GMC0_GMC_DQ_24_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_25_IOF_IVAL, GMC0_GMC_DQ_25_PAD_SEL, GMC0_GMC_DQ_25_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_25_IOF_OVAL, GMC0_GMC_DQ_25_PAD_SEL, GMC0_GMC_DQ_25_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_26_IOF_IVAL, GMC0_GMC_DQ_26_PAD_SEL, GMC0_GMC_DQ_26_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_26_IOF_OVAL, GMC0_GMC_DQ_26_PAD_SEL, GMC0_GMC_DQ_26_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_27_IOF_IVAL, GMC0_GMC_DQ_27_PAD_SEL, GMC0_GMC_DQ_27_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_27_IOF_OVAL, GMC0_GMC_DQ_27_PAD_SEL, GMC0_GMC_DQ_27_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_28_IOF_IVAL, GMC0_GMC_DQ_28_PAD_SEL, GMC0_GMC_DQ_28_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_28_IOF_OVAL, GMC0_GMC_DQ_28_PAD_SEL, GMC0_GMC_DQ_28_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_29_IOF_IVAL, GMC0_GMC_DQ_29_PAD_SEL, GMC0_GMC_DQ_29_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_29_IOF_OVAL, GMC0_GMC_DQ_29_PAD_SEL, GMC0_GMC_DQ_29_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_30_IOF_IVAL, GMC0_GMC_DQ_30_PAD_SEL, GMC0_GMC_DQ_30_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_30_IOF_OVAL, GMC0_GMC_DQ_30_PAD_SEL, GMC0_GMC_DQ_30_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_31_IOF_IVAL, GMC0_GMC_DQ_31_PAD_SEL, GMC0_GMC_DQ_31_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_31_IOF_OVAL, GMC0_GMC_DQ_31_PAD_SEL, GMC0_GMC_DQ_31_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_0_PAD_SEL, GMC0_GMC_DQ_0_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_1_PAD_SEL, GMC0_GMC_DQ_1_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_2_PAD_SEL, GMC0_GMC_DQ_2_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_3_PAD_SEL, GMC0_GMC_DQ_3_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_4_PAD_SEL, GMC0_GMC_DQ_4_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_5_PAD_SEL, GMC0_GMC_DQ_5_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_6_PAD_SEL, GMC0_GMC_DQ_6_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_7_PAD_SEL, GMC0_GMC_DQ_7_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_8_PAD_SEL, GMC0_GMC_DQ_8_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_9_PAD_SEL, GMC0_GMC_DQ_9_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_10_PAD_SEL, GMC0_GMC_DQ_10_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_11_PAD_SEL, GMC0_GMC_DQ_11_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_12_PAD_SEL, GMC0_GMC_DQ_12_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_13_PAD_SEL, GMC0_GMC_DQ_13_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_14_PAD_SEL, GMC0_GMC_DQ_14_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_15_PAD_SEL, GMC0_GMC_DQ_15_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_16_PAD_SEL, GMC0_GMC_DQ_16_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_17_PAD_SEL, GMC0_GMC_DQ_17_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_18_PAD_SEL, GMC0_GMC_DQ_18_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_19_PAD_SEL, GMC0_GMC_DQ_19_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_20_PAD_SEL, GMC0_GMC_DQ_20_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_21_PAD_SEL, GMC0_GMC_DQ_21_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_22_PAD_SEL, GMC0_GMC_DQ_22_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_23_PAD_SEL, GMC0_GMC_DQ_23_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_24_PAD_SEL, GMC0_GMC_DQ_24_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_25_PAD_SEL, GMC0_GMC_DQ_25_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_26_PAD_SEL, GMC0_GMC_DQ_26_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_27_PAD_SEL, GMC0_GMC_DQ_27_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_28_PAD_SEL, GMC0_GMC_DQ_28_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_29_PAD_SEL, GMC0_GMC_DQ_29_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_30_PAD_SEL, GMC0_GMC_DQ_30_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_31_PAD_SEL, GMC0_GMC_DQ_31_HS_SEL ,0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_CLK_IOF_OVAL, GMC0_O_GMC_NPC_CLK_PAD_SEL, GMC0_O_GMC_NPC_CLK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NADV_IOF_OVAL, GMC0_O_GMC_NPC_NADV_PAD_SEL, GMC0_O_GMC_NPC_NADV_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_0_IOF_OVAL, GMC0_O_GMC_NBL_0_PAD_SEL, GMC0_O_GMC_NBL_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_1_IOF_OVAL, GMC0_O_GMC_NBL_1_PAD_SEL, GMC0_O_GMC_NBL_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_2_IOF_OVAL, GMC0_O_GMC_NBL_2_PAD_SEL, GMC0_O_GMC_NBL_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_3_IOF_OVAL, GMC0_O_GMC_NBL_3_PAD_SEL, GMC0_O_GMC_NBL_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NE_0_IOF_OVAL, GMC0_O_GMC_NPC_NE_0_PAD_SEL, GMC0_O_GMC_NPC_NE_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NE_1_IOF_OVAL, GMC0_O_GMC_NPC_NE_1_PAD_SEL, GMC0_O_GMC_NPC_NE_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NE_2_IOF_OVAL, GMC0_O_GMC_NPC_NE_2_PAD_SEL, GMC0_O_GMC_NPC_NE_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NE_3_IOF_OVAL, GMC0_O_GMC_NPC_NE_3_PAD_SEL, GMC0_O_GMC_NPC_NE_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NWE_IOF_OVAL, GMC0_O_GMC_NPC_NWE_PAD_SEL, GMC0_O_GMC_NPC_NWE_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NOE_IOF_OVAL, GMC0_O_GMC_NPC_NOE_PAD_SEL, GMC0_O_GMC_NPC_NOE_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, GMC0_O_GMC_NPC_NWAIT_IOF_IVAL, GMC0_O_GMC_NPC_NWAIT_PAD_SEL, GMC0_O_GMC_NPC_NWAIT_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced8_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_IVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_OVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_OVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_OVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6, USART7
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_usart7_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_SCLK_IOF_OVAL,USART7_SCLK_PAD_SEL,USART7_SCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_TX_IOF_OVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_RX_IOF_IVAL,USART7_RX_PAD_SEL,USART7_RX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL,QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL,QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: XKAN2
+ * \note   Auto-generated, used by 104 test case(s)
+ */
+void board_xkan2_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XKAN2_XKAN_RX_IOF_IVAL, XKAN2_XKAN_RX_PAD_SEL, XKAN2_XKAN_RX_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XKAN2_XKAN_TX_IOF_OVAL, XKAN2_XKAN_TX_PAD_SEL, XKAN2_XKAN_TX_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER0_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER0_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER0_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER0_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_OVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced11_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER11_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER11_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_IVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_OVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced5_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER5_TIM_CH1N_PAD_SEL,ADVANCED_TIMER5_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_IVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_IVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced15_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_OVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_OVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_OVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_OVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART1, USART2
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart1_usart2_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_TX_IOF_IVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_RX_IOF_IVAL,USART1_RX_PAD_SEL,USART1_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_TX_IOF_OVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_TX_IOF_IVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_RX_IOF_IVAL,USART2_RX_PAD_SEL,USART2_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART2_TX_IOF_OVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6, USART9
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_usart9_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_SCLK_IOF_OVAL,USART9_SCLK_PAD_SEL,USART9_SCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_TX_IOF_OVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_RX_IOF_IVAL,USART9_RX_PAD_SEL,USART9_RX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL,QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL,QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART11, USART12
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_usart11_usart12_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_TX_IOF_OVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_RX_IOF_IVAL,USART11_RX_PAD_SEL,USART11_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART12_TX_IOF_OVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_RX_IOF_IVAL,USART12_RX_PAD_SEL,USART12_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced7_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_IVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_IVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_OVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C1, I2C2
+ * \note   Auto-generated, used by 128 test case(s)
+ */
+void board_i2c1_i2c2_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C1_SCL_IOF_IVAL, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C1_SCL_IOF_OVAL, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C1_SDA_IOF_IVAL, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C1_SDA_IOF_OVAL, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SCL_IOF_IVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SCL_IOF_OVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SDA_IOF_IVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SDA_IOF_OVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced3_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER3_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER3_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_OVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_OVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced1_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_IVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_IVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_OVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced1_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_IVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_OVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6, USART5
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_usart5_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_SCLK_IOF_OVAL,USART5_SCLK_PAD_SEL,USART5_SCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_TX_IOF_OVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_RX_IOF_IVAL,USART5_RX_PAD_SEL,USART5_RX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL,QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL,QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced7_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_OVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_OVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced15_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER15_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER15_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_IVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_OVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_OVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_OVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced11_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER11_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER11_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER11_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER11_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_OVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_OVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced10_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER10_TIM_CH1N_PAD_SEL,ADVANCED_TIMER10_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_IVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_IVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART1
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart1_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_RX_IOF_IVAL,USART1_RX_PAD_SEL,USART1_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced2_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER2_TIM_CH1N_PAD_SEL,ADVANCED_TIMER2_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_IVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_IVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced6_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER6_TIM_CH1N_PAD_SEL,ADVANCED_TIMER6_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_IVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_IVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI5
+ * \note   Auto-generated, used by 72 test case(s)
+ */
+void board_qspi5_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_SCK_IOF_OVAL, QSPI5_SCK_PAD_SEL, QSPI5_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_CS_0_IOF_OVAL, QSPI5_CS_0_PAD_SEL, QSPI5_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_0_IOF_IVAL, QSPI5_DQ_0_PAD_SEL, QSPI5_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_0_IOF_OVAL, QSPI5_DQ_0_PAD_SEL, QSPI5_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_1_IOF_IVAL, QSPI5_DQ_1_PAD_SEL, QSPI5_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_1_IOF_OVAL, QSPI5_DQ_1_PAD_SEL, QSPI5_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_2_IOF_IVAL, QSPI5_DQ_2_PAD_SEL, QSPI5_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_2_IOF_OVAL, QSPI5_DQ_2_PAD_SEL, QSPI5_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_3_IOF_IVAL, QSPI5_DQ_3_PAD_SEL, QSPI5_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_3_IOF_OVAL, QSPI5_DQ_3_PAD_SEL, QSPI5_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART11, USART12
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart11_usart12_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_TX_IOF_OVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_RX_IOF_IVAL,USART11_RX_PAD_SEL,USART11_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_RTS_IOF_OVAL,USART11_RTS_PAD_SEL,USART11_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_CTS_IOF_IVAL,USART11_CTS_PAD_SEL,USART11_CTS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART12_TX_IOF_OVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_RX_IOF_IVAL,USART12_RX_PAD_SEL,USART12_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART12_RTS_IOF_OVAL,USART12_RTS_PAD_SEL,USART12_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_CTS_IOF_IVAL,USART12_CTS_PAD_SEL,USART12_CTS_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced3_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER3_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER3_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_IVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_OVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: HS
+ * \note   Auto-generated, used by 56 test case(s)
+ */
+void board_hs_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDCLK_IOF_OVAL, HS_SDIO0_SDCLK_PAD_SEL, HS_SDIO0_SDCLK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDCMD_IOF_IVAL, HS_SDIO0_SDCMD_PAD_SEL, HS_SDIO0_SDCMD_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDCMD_IOF_OVAL, HS_SDIO0_SDCMD_PAD_SEL, HS_SDIO0_SDCMD_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA0_IOF_IVAL, HS_SDIO0_SDDATA0_PAD_SEL, HS_SDIO0_SDDATA0_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA0_IOF_OVAL, HS_SDIO0_SDDATA0_PAD_SEL, HS_SDIO0_SDDATA0_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA1_IOF_IVAL, HS_SDIO0_SDDATA1_PAD_SEL, HS_SDIO0_SDDATA1_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA1_IOF_OVAL, HS_SDIO0_SDDATA1_PAD_SEL, HS_SDIO0_SDDATA1_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA2_IOF_IVAL, HS_SDIO0_SDDATA2_PAD_SEL, HS_SDIO0_SDDATA2_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA2_IOF_OVAL, HS_SDIO0_SDDATA2_PAD_SEL, HS_SDIO0_SDDATA2_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA3_IOF_IVAL, HS_SDIO0_SDDATA3_PAD_SEL, HS_SDIO0_SDDATA3_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA3_IOF_OVAL, HS_SDIO0_SDDATA3_PAD_SEL, HS_SDIO0_SDDATA3_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA4_IOF_IVAL, HS_SDIO0_SDDATA4_PAD_SEL, HS_SDIO0_SDDATA4_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA4_IOF_OVAL, HS_SDIO0_SDDATA4_PAD_SEL, HS_SDIO0_SDDATA4_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA5_IOF_IVAL, HS_SDIO0_SDDATA5_PAD_SEL, HS_SDIO0_SDDATA5_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA5_IOF_OVAL, HS_SDIO0_SDDATA5_PAD_SEL, HS_SDIO0_SDDATA5_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA6_IOF_IVAL, HS_SDIO0_SDDATA6_PAD_SEL, HS_SDIO0_SDDATA6_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA6_IOF_OVAL, HS_SDIO0_SDDATA6_PAD_SEL, HS_SDIO0_SDDATA6_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, HS_SDIO0_SDDATA7_IOF_IVAL, HS_SDIO0_SDDATA7_PAD_SEL, HS_SDIO0_SDDATA7_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, HS_SDIO0_SDDATA7_IOF_OVAL, HS_SDIO0_SDDATA7_PAD_SEL, HS_SDIO0_SDDATA7_HS_SEL , 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced8_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER8_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER8_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_OVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_OVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_OVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_OVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C0
+ * \note   Auto-generated, used by 32 test case(s)
+ */
+void board_i2c0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C0_SCL_IOF_IVAL, I2C0_SCL_PAD_SEL, I2C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C0_SCL_IOF_OVAL, I2C0_SCL_PAD_SEL, I2C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C0_SDA_IOF_IVAL, I2C0_SDA_PAD_SEL, I2C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C0_SDA_IOF_OVAL, I2C0_SDA_PAD_SEL, I2C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C0_SCL_PAD_SEL, I2C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C0_SDA_PAD_SEL, I2C0_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI5, QSPI6
+ * \note   Auto-generated, used by 56 test case(s)
+ */
+void board_qspi5_qspi6_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_SCK_IOF_OVAL, QSPI5_SCK_PAD_SEL, QSPI5_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_CS_0_IOF_OVAL, QSPI5_CS_0_PAD_SEL, QSPI5_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_0_IOF_IVAL, QSPI5_DQ_0_PAD_SEL, QSPI5_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_0_IOF_OVAL, QSPI5_DQ_0_PAD_SEL, QSPI5_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_1_IOF_IVAL, QSPI5_DQ_1_PAD_SEL, QSPI5_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_1_IOF_OVAL, QSPI5_DQ_1_PAD_SEL, QSPI5_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_2_IOF_IVAL, QSPI5_DQ_2_PAD_SEL, QSPI5_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_2_IOF_OVAL, QSPI5_DQ_2_PAD_SEL, QSPI5_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_3_IOF_IVAL, QSPI5_DQ_3_PAD_SEL, QSPI5_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_3_IOF_OVAL, QSPI5_DQ_3_PAD_SEL, QSPI5_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_CS_0_IOF_IVAL, QSPI6_CS_0_PAD_SEL, QSPI6_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_OVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_IVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_2_IOF_IVAL, QSPI6_DQ_2_PAD_SEL, QSPI6_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_2_IOF_OVAL, QSPI6_DQ_2_PAD_SEL, QSPI6_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_3_IOF_IVAL, QSPI6_DQ_3_PAD_SEL, QSPI6_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_3_IOF_OVAL, QSPI6_DQ_3_PAD_SEL, QSPI6_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced4_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_OVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_OVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: SAI0
+ * \note   Auto-generated, used by 48 test case(s)
+ */
+void board_sai0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_FS_IOF_OVAL,SAI0_SAI0_A_FS_PAD_SEL,SAI0_SAI0_A_FS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SCK_IOF_OVAL,SAI0_SAI0_A_SCK_PAD_SEL,SAI0_SAI0_A_SCK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_MCLK_IOF_OVAL,SAI0_SAI0_A_MCLK_PAD_SEL,SAI0_SAI0_A_MCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SD0_IOF_OVAL,SAI0_SAI0_A_SD0_PAD_SEL,SAI0_SAI0_A_SD0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SD1_IOF_OVAL,SAI0_SAI0_A_SD1_PAD_SEL,SAI0_SAI0_A_SD1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SD2_IOF_OVAL,SAI0_SAI0_A_SD2_PAD_SEL,SAI0_SAI0_A_SD2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SD3_IOF_OVAL,SAI0_SAI0_A_SD3_PAD_SEL,SAI0_SAI0_A_SD3_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_FS_IOF_IVAL,SAI0_SAI0_B_FS_PAD_SEL,SAI0_SAI0_B_FS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_SCK_IOF_IVAL,SAI0_SAI0_B_SCK_PAD_SEL,SAI0_SAI0_B_SCK_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_MCLK_IOF_IVAL,SAI0_SAI0_B_MCLK_PAD_SEL,SAI0_SAI0_A_MCLK_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_SD0_IOF_IVAL,SAI0_SAI0_B_SD0_PAD_SEL,SAI0_SAI0_B_SD0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_SD1_IOF_IVAL,SAI0_SAI0_B_SD1_PAD_SEL,SAI0_SAI0_B_SD1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_SD2_IOF_IVAL,SAI0_SAI0_B_SD2_PAD_SEL,SAI0_SAI0_B_SD2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_SD3_IOF_IVAL,SAI0_SAI0_B_SD3_PAD_SEL,SAI0_SAI0_B_SD3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced9_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_IVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_IVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_OVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: DFSDM0, QSPI6
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_dfsdm0_qspi6_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DFSDM0_CH1_DATIN_IOF_IVAL, DFSDM0_DFSDM_CH1_DATIN_PAD_SEL, DFSDM0_CH1_DATIN_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DFSDM0_CH1_CKIN_IOF_IVAL, DFSDM0_DFSDM_CH1_CKIN_PAD_SEL, DFSDM0_CH1_CKIN_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_SCK_IOF_OVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_CS_0_IOF_OVAL, QSPI6_CS_0_PAD_SEL, QSPI6_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_OVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced8_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER8_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER8_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_IVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_OVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_OVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_OVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced3_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_IVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_IVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_IVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER3_TIM_CH1N_PAD_SEL,ADVANCED_TIMER3_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2N_PAD_SEL,ADVANCED_TIMER3_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3N_PAD_SEL,ADVANCED_TIMER3_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_OVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced7_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER7_TIM_CH1N_PAD_SEL,ADVANCED_TIMER7_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_IVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_IVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced3_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER3_TIM_CH1N_PAD_SEL,ADVANCED_TIMER3_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_IVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_IVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI4
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi4_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_SCK_IOF_OVAL, QSPI4_SCK_PAD_SEL, QSPI4_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_CS_0_IOF_OVAL, QSPI4_CS_0_PAD_SEL, QSPI4_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_IVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_OVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_IVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_OVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: XKAN1, XKAN2
+ * \note   Auto-generated, used by 296 test case(s)
+ */
+void board_xkan1_xkan2_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XKAN1_XKAN_RX_IOF_IVAL, XKAN1_XKAN_RX_PAD_SEL, XKAN1_XKAN_RX_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XKAN1_XKAN_TX_IOF_OVAL, XKAN1_XKAN_TX_PAD_SEL, XKAN1_XKAN_TX_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XKAN2_XKAN_RX_IOF_IVAL, XKAN2_XKAN_RX_PAD_SEL, XKAN2_XKAN_RX_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XKAN2_XKAN_TX_IOF_OVAL, XKAN2_XKAN_TX_PAD_SEL, XKAN2_XKAN_TX_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_lgpio0_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_IVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_IVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_IVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1N_PAD_SEL,ADVANCED_TIMER0_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2N_PAD_SEL,ADVANCED_TIMER0_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3N_PAD_SEL,ADVANCED_TIMER0_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced0_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_IVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_IVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_OVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: LGPIO0
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_lgpio0_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL,LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced13_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER13_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER13_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_OVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_OVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_OVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_OVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART2
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart2_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART2_TX_IOF_OVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_RX_IOF_IVAL,USART2_RX_PAD_SEL,USART2_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced14_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER14_TIM_CH1N_PAD_SEL,ADVANCED_TIMER14_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_IVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_IVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C1
+ * \note   Auto-generated, used by 24 test case(s)
+ */
+void board_i2c1_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C1_SCL_IOF_IVAL, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C1_SCL_IOF_OVAL, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C1_SDA_IOF_IVAL, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C1_SDA_IOF_OVAL, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced11_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_IVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_IVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_IVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER11_TIM_CH1N_PAD_SEL,ADVANCED_TIMER11_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2N_PAD_SEL,ADVANCED_TIMER11_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3N_PAD_SEL,ADVANCED_TIMER11_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_OVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced6_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_IVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_IVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_OVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6
+ * \note   Auto-generated, used by 72 test case(s)
+ */
+void board_qspi6_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_SCK_IOF_OVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_CS_0_IOF_OVAL, QSPI6_CS_0_PAD_SEL, QSPI6_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_OVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_IVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_2_IOF_IVAL, QSPI6_DQ_2_PAD_SEL, QSPI6_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_2_IOF_OVAL, QSPI6_DQ_2_PAD_SEL, QSPI6_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_3_IOF_IVAL, QSPI6_DQ_3_PAD_SEL, QSPI6_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_3_IOF_OVAL, QSPI6_DQ_3_PAD_SEL, QSPI6_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_lgpio0_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL,LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL,LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART5, USART6
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart5_usart6_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_TX_IOF_OVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_RX_IOF_IVAL,USART5_RX_PAD_SEL,USART5_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_RTS_IOF_OVAL,USART5_RTS_PAD_SEL,USART5_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_CTS_IOF_IVAL,USART5_CTS_PAD_SEL,USART5_CTS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART6_TX_IOF_OVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_RX_IOF_IVAL,USART6_RX_PAD_SEL,USART6_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART6_RTS_IOF_OVAL,USART6_RTS_PAD_SEL,USART6_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_CTS_IOF_IVAL,USART6_CTS_PAD_SEL,USART6_CTS_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced1_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_OVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_OVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced3_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER3_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER3_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER3_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER3_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_OVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_OVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART3, USART4
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_usart3_usart4_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_TX_IOF_OVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_RX_IOF_IVAL,USART3_RX_PAD_SEL,USART3_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART4_TX_IOF_OVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_RX_IOF_IVAL,USART4_RX_PAD_SEL,USART4_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART10, USART9
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_usart10_usart9_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_TX_IOF_OVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_RX_IOF_IVAL,USART9_RX_PAD_SEL,USART9_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART10_TX_IOF_OVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_RX_IOF_IVAL,USART10_RX_PAD_SEL,USART10_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced8_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_IVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_IVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_OVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_OVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced14_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER14_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER14_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER14_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER14_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_OVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_OVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_OVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_OVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: SAI0, SPDIFRX0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_sai0_spdifrx0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SD0_IOF_OVAL,SAI0_SAI0_A_SD0_PAD_SEL,SAI0_SAI0_A_SD0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SPDIFRX0_SPDIFRX_IN1_IOF_IVAL,SPDIFRX0_SPDIFRX_IN1_PAD_SEL,SPDIFRX0_SPDIFRX_IN1_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced8_init_v6(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER8_TIM_CH1N_PAD_SEL,ADVANCED_TIMER8_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_IVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_IVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced10_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_OVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_OVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced12_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_IVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_IVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_OVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced11_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_OVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_OVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C2
+ * \note   Auto-generated, used by 24 test case(s)
+ */
+void board_i2c2_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2_SCL_IOF_IVAL, I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2_SCL_IOF_OVAL, I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2_SDA_IOF_IVAL, I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2_SDA_IOF_OVAL, I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART1, USART2
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart1_usart2_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_TX_IOF_IVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_TX_IOF_OVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_TX_IOF_IVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART2_TX_IOF_OVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced13_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_OVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_OVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_OVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_OVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced13_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER13_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER13_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER13_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER13_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_OVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_OVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_OVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_OVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced7_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_IVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_OVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced13_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_IVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_IVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_OVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_OVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART3, USART4
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart3_usart4_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_TX_IOF_IVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_TX_IOF_OVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_TX_IOF_IVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART4_TX_IOF_OVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced3_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_IVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_OVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced5_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_IVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_OVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: SDIO0
+ * \note   Auto-generated, used by 152 test case(s)
+ */
+void board_sdio0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDCLK_IOF_OVAL, SDIO0_SDCLK_PAD_SEL, SDIO0_SDCLK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDCMD_IOF_IVAL, SDIO0_SDCMD_PAD_SEL, SDIO0_SDCMD_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDCMD_IOF_OVAL, SDIO0_SDCMD_PAD_SEL, SDIO0_SDCMD_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA0_IOF_IVAL, SDIO0_SDDATA0_PAD_SEL, SDIO0_SDDATA0_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA0_IOF_OVAL, SDIO0_SDDATA0_PAD_SEL, SDIO0_SDDATA0_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA1_IOF_IVAL, SDIO0_SDDATA1_PAD_SEL, SDIO0_SDDATA1_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA1_IOF_OVAL, SDIO0_SDDATA1_PAD_SEL, SDIO0_SDDATA1_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA2_IOF_IVAL, SDIO0_SDDATA2_PAD_SEL, SDIO0_SDDATA2_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA2_IOF_OVAL, SDIO0_SDDATA2_PAD_SEL, SDIO0_SDDATA2_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA3_IOF_IVAL, SDIO0_SDDATA3_PAD_SEL, SDIO0_SDDATA3_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA3_IOF_OVAL, SDIO0_SDDATA3_PAD_SEL, SDIO0_SDDATA3_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA4_IOF_IVAL, SDIO0_SDDATA4_PAD_SEL, SDIO0_SDDATA4_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA4_IOF_OVAL, SDIO0_SDDATA4_PAD_SEL, SDIO0_SDDATA4_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA5_IOF_IVAL, SDIO0_SDDATA5_PAD_SEL, SDIO0_SDDATA5_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA5_IOF_OVAL, SDIO0_SDDATA5_PAD_SEL, SDIO0_SDDATA5_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA6_IOF_IVAL, SDIO0_SDDATA6_PAD_SEL, SDIO0_SDDATA6_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA6_IOF_OVAL, SDIO0_SDDATA6_PAD_SEL, SDIO0_SDDATA6_HS_SEL , 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, SDIO0_SDDATA7_IOF_IVAL, SDIO0_SDDATA7_PAD_SEL, SDIO0_SDDATA7_HS_SEL , 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, SDIO0_SDDATA7_IOF_OVAL, SDIO0_SDDATA7_PAD_SEL, SDIO0_SDDATA7_HS_SEL , 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced6_init_v4(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_OVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_OVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced12_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_IVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_OVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced7_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER7_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER7_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER7_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER7_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_OVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_OVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: XEC
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_xec_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXC_IOF_IVAL, XEC_GEN20_GMII_RXC_PAD_SEL, XEC_GEN20_GMII_RXC_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT0_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT0_PAD_SEL, XEC_GEN20_GMII_RXD_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT1_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT1_PAD_SEL, XEC_GEN20_GMII_RXD_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT2_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT2_PAD_SEL, XEC_GEN20_GMII_RXD_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT3_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT3_PAD_SEL, XEC_GEN20_GMII_RXD_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXDV_IOF_IVAL, XEC_GEN20_GMII_RXDV_PAD_SEL, XEC_GEN20_GMII_RXDV_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXER_IOF_IVAL, XEC_GEN20_GMII_RXER_PAD_SEL, XEC_GEN20_GMII_RXER_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_MDIO_IOF_IVAL, XEC_GEN20_MDIO_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_MDC_IOF_IVAL, XEC_GEN20_MDC_PAD_SEL, XEC_GEN20_MDC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_XMII_TXC_IOF_OVAL, XEC_GEN20_XMII_TXC_PAD_SEL, XEC_GEN20_XMII_TXC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT0_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT0_PAD_SEL, XEC_GEN20_GMII_TXD_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT1_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT1_PAD_SEL, XEC_GEN20_GMII_TXD_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT2_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT2_PAD_SEL, XEC_GEN20_GMII_TXD_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT3_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT3_PAD_SEL, XEC_GEN20_GMII_TXD_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_CRS_IOF_OVAL, XEC_GEN20_GMII_CRS_PAD_SEL, XEC_GEN20_GMII_CRS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_COL_IOF_OVAL, XEC_GEN20_GMII_COL_PAD_SEL, XEC_GEN20_GMII_COL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXEN_IOF_OVAL, XEC_GEN20_GMII_TXEN_PAD_SEL, XEC_GEN20_GMII_TXEN_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXER_IOF_OVAL, XEC_GEN20_GMII_TXER_PAD_SEL, XEC_GEN20_GMII_TXER_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_MDIO_IOF_OVAL, XEC_GEN20_MDIO_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_MDC_IOF_OVAL, XEC_GEN20_MDC_PAD_SEL, XEC_GEN20_MDC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_PPS_OUT_IOF_OVAL, XEC_GEN20_PPS_OUT_PAD_SEL, XEC_GEN20_PPS_OUT_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced3_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_IVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_IVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_OVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced5_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER5_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER5_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_OVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_OVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART10, USART9
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart10_usart9_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_TX_IOF_OVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_RX_IOF_IVAL,USART9_RX_PAD_SEL,USART9_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_RTS_IOF_OVAL,USART9_RTS_PAD_SEL,USART9_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_CTS_IOF_IVAL,USART9_CTS_PAD_SEL,USART9_CTS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART10_TX_IOF_OVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_RX_IOF_IVAL,USART10_RX_PAD_SEL,USART10_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART10_RTS_IOF_OVAL,USART10_RTS_PAD_SEL,USART10_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_CTS_IOF_IVAL,USART10_CTS_PAD_SEL,USART10_CTS_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced10_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER10_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER10_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER10_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER10_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_OVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_OVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C0, I2C2ICB0
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_i2c0_i2c2icb0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C0_SCL_IOF_IVAL, I2C0_SCL_PAD_SEL, I2C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C0_SCL_IOF_OVAL, I2C0_SCL_PAD_SEL, I2C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C0_SDA_IOF_IVAL, I2C0_SDA_PAD_SEL, I2C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C0_SDA_IOF_OVAL, I2C0_SDA_PAD_SEL, I2C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C0_SCL_PAD_SEL, I2C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C0_SDA_PAD_SEL, I2C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2ICB0_I2C2ICB_SCL_IOF_IVAL, I2C2ICB0_I2C2ICB_SCL_PAD_SEL, I2C2ICB0_I2C2ICB_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2ICB0_I2C2ICB_SCL_IOF_OVAL, I2C2ICB0_I2C2ICB_SCL_PAD_SEL, I2C2ICB0_I2C2ICB_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2ICB0_I2C2ICB_SDA_IOF_IVAL, I2C2ICB0_I2C2ICB_SDA_PAD_SEL, I2C2ICB0_I2C2ICB_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2ICB0_I2C2ICB_SDA_IOF_OVAL, I2C2ICB0_I2C2ICB_SDA_PAD_SEL, I2C2ICB0_I2C2ICB_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C2ICB0_I2C2ICB_SCL_PAD_SEL, I2C2ICB0_I2C2ICB_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C2ICB0_I2C2ICB_SDA_PAD_SEL, I2C2ICB0_I2C2ICB_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: PID0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_pid0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,PID0_LED_WORKING_IOF_OVAL,PID0_LED_WORKING_PAD_SEL,PID0_LED_WORKING_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART7
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart7_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_TX_IOF_OVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_RX_IOF_IVAL,USART7_RX_PAD_SEL,USART7_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART11
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart11_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_TX_IOF_OVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_RX_IOF_IVAL,USART11_RX_PAD_SEL,USART11_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced12_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER12_TIM_CH1N_PAD_SEL,ADVANCED_TIMER12_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_IVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_IVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced0_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER0_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER0_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_OVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: XUC0
+ * \note   Auto-generated, used by 42 test case(s)
+ */
+void board_xuc0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT0_IOF_IVAL, XUC0_ULPI_DATA_BIT0_PAD_SEL, XUC0_ULPI_DATA_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT0_IOF_OVAL, XUC0_ULPI_DATA_BIT0_PAD_SEL, XUC0_ULPI_DATA_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT1_IOF_IVAL, XUC0_ULPI_DATA_BIT1_PAD_SEL, XUC0_ULPI_DATA_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT1_IOF_OVAL, XUC0_ULPI_DATA_BIT1_PAD_SEL, XUC0_ULPI_DATA_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT2_IOF_IVAL, XUC0_ULPI_DATA_BIT2_PAD_SEL, XUC0_ULPI_DATA_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT2_IOF_OVAL, XUC0_ULPI_DATA_BIT2_PAD_SEL, XUC0_ULPI_DATA_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT3_IOF_IVAL, XUC0_ULPI_DATA_BIT3_PAD_SEL, XUC0_ULPI_DATA_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT3_IOF_OVAL, XUC0_ULPI_DATA_BIT3_PAD_SEL, XUC0_ULPI_DATA_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT4_IOF_IVAL, XUC0_ULPI_DATA_BIT4_PAD_SEL, XUC0_ULPI_DATA_BIT4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT4_IOF_OVAL, XUC0_ULPI_DATA_BIT4_PAD_SEL, XUC0_ULPI_DATA_BIT4_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT5_IOF_IVAL, XUC0_ULPI_DATA_BIT5_PAD_SEL, XUC0_ULPI_DATA_BIT5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT5_IOF_OVAL, XUC0_ULPI_DATA_BIT5_PAD_SEL, XUC0_ULPI_DATA_BIT5_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT6_IOF_IVAL, XUC0_ULPI_DATA_BIT6_PAD_SEL, XUC0_ULPI_DATA_BIT6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT6_IOF_OVAL, XUC0_ULPI_DATA_BIT6_PAD_SEL, XUC0_ULPI_DATA_BIT6_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT7_IOF_IVAL, XUC0_ULPI_DATA_BIT7_PAD_SEL, XUC0_ULPI_DATA_BIT7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_DATA_BIT7_IOF_OVAL, XUC0_ULPI_DATA_BIT7_PAD_SEL, XUC0_ULPI_DATA_BIT7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_XRSTN_PAD_IOF_OVAL, XUC0_XRSTN_PAD_PAD_SEL, XUC0_XRSTN_PAD_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_XCLK_PAD_IOF_IVAL, XUC0_XCLK_PAD_PAD_SEL, XUC0_XCLK_PAD_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_DIR_IOF_IVAL, XUC0_ULPI_DIR_PAD_SEL, XUC0_ULPI_DIR_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XUC0_ULPI_STP_IOF_OVAL, XUC0_ULPI_STP_PAD_SEL, XUC0_ULPI_STP_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XUC0_ULPI_NXT_IOF_IVAL, XUC0_ULPI_NXT_PAD_SEL, XUC0_ULPI_NXT_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART4
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart4_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART4_TX_IOF_OVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_RX_IOF_IVAL,USART4_RX_PAD_SEL,USART4_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_lgpio0_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_IVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_IVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_IVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1N_PAD_SEL,ADVANCED_TIMER0_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2N_PAD_SEL,ADVANCED_TIMER0_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3N_PAD_SEL,ADVANCED_TIMER0_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: XEC
+ * \note   Auto-generated, used by 24 test case(s)
+ */
+void board_xec_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXC_IOF_IVAL, XEC_GEN20_GMII_RXC_PAD_SEL, XEC_GEN20_GMII_RXC_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT0_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT0_PAD_SEL, XEC_GEN20_GMII_RXD_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT1_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT1_PAD_SEL, XEC_GEN20_GMII_RXD_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT2_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT2_PAD_SEL, XEC_GEN20_GMII_RXD_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXD_BIT3_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT3_PAD_SEL, XEC_GEN20_GMII_RXD_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXDV_IOF_IVAL, XEC_GEN20_GMII_RXDV_PAD_SEL, XEC_GEN20_GMII_RXDV_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_GMII_RXER_IOF_IVAL, XEC_GEN20_GMII_RXER_PAD_SEL, XEC_GEN20_GMII_RXER_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_MDIO_IOF_IVAL, XEC_GEN20_MDIO_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,XEC_GEN20_MDC_IOF_IVAL, XEC_GEN20_MDC_PAD_SEL, XEC_GEN20_MDC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_XMII_TXC_IOF_OVAL, XEC_GEN20_XMII_TXC_PAD_SEL, XEC_GEN20_XMII_TXC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT0_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT0_PAD_SEL, XEC_GEN20_GMII_TXD_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT1_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT1_PAD_SEL, XEC_GEN20_GMII_TXD_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT2_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT2_PAD_SEL, XEC_GEN20_GMII_TXD_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXD_BIT3_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT3_PAD_SEL, XEC_GEN20_GMII_TXD_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_CRS_IOF_OVAL, XEC_GEN20_GMII_CRS_PAD_SEL, XEC_GEN20_GMII_CRS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_COL_IOF_OVAL, XEC_GEN20_GMII_COL_PAD_SEL, XEC_GEN20_GMII_COL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXEN_IOF_OVAL, XEC_GEN20_GMII_TXEN_PAD_SEL, XEC_GEN20_GMII_TXEN_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_GMII_TXER_IOF_OVAL, XEC_GEN20_GMII_TXER_PAD_SEL, XEC_GEN20_GMII_TXER_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_MDIO_IOF_OVAL, XEC_GEN20_MDIO_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,XEC_GEN20_MDC_IOF_OVAL, XEC_GEN20_MDC_PAD_SEL, XEC_GEN20_MDC_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART5, USART6
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart5_usart6_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_TX_IOF_IVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_TX_IOF_OVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_TX_IOF_IVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART6_TX_IOF_OVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced1_init_v4(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER1_TIM_CH1N_PAD_SEL,ADVANCED_TIMER1_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_IVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_IVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART3, USART4
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart3_usart4_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_TX_IOF_OVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_RX_IOF_IVAL,USART3_RX_PAD_SEL,USART3_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_RTS_IOF_OVAL,USART3_RTS_PAD_SEL,USART3_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_CTS_IOF_IVAL,USART3_CTS_PAD_SEL,USART3_CTS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART4_TX_IOF_OVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_RX_IOF_IVAL,USART4_RX_PAD_SEL,USART4_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART4_RTS_IOF_OVAL,USART4_RTS_PAD_SEL,USART4_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_CTS_IOF_IVAL,USART4_CTS_PAD_SEL,USART4_CTS_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: XKAN0
+ * \note   Auto-generated, used by 104 test case(s)
+ */
+void board_xkan0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XKAN0_XKAN_RX_IOF_IVAL, XKAN0_XKAN_RX_PAD_SEL, XKAN0_XKAN_RX_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XKAN0_XKAN_TX_IOF_OVAL, XKAN0_XKAN_TX_PAD_SEL, XKAN0_XKAN_TX_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced9_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_IVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_IVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_IVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1N_PAD_SEL,ADVANCED_TIMER9_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2N_PAD_SEL,ADVANCED_TIMER9_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3N_PAD_SEL,ADVANCED_TIMER9_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART5, USART6
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart5_usart6_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_TX_IOF_IVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_RX_IOF_IVAL,USART5_RX_PAD_SEL,USART5_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_TX_IOF_OVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_TX_IOF_IVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_RX_IOF_IVAL,USART6_RX_PAD_SEL,USART6_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART6_TX_IOF_OVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_init_v4(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1N_PAD_SEL,ADVANCED_TIMER0_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_IVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_IVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C2, I2C3
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_i2c2_i2c3_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C3_SCL_IOF_IVAL, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C3_SCL_IOF_OVAL, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C3_SDA_IOF_IVAL, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C3_SDA_IOF_OVAL, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C3_SMBALERT_IOF_IVAL, I2C3_SMBALERT_PAD_SEL, I2C3_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C3_SMBALERT_IOF_OVAL, I2C3_SMBALERT_PAD_SEL, I2C3_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C3_SMBALERT_PAD_SEL, I2C3_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SCL_IOF_IVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SCL_IOF_OVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SDA_IOF_IVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SDA_IOF_OVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SMBALERT_IOF_IVAL, I2C2_SMBALERT_PAD_SEL, I2C2_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SMBALERT_IOF_OVAL, I2C2_SMBALERT_PAD_SEL, I2C2_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SMBALERT_PAD_SEL, I2C2_SMBALERT_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced10_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER10_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER10_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_OVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_OVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C3
+ * \note   Auto-generated, used by 24 test case(s)
+ */
+void board_i2c3_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C3_SCL_IOF_IVAL, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C3_SCL_IOF_OVAL, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C3_SDA_IOF_IVAL, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C3_SDA_IOF_OVAL, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced11_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_IVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_IVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_OVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced4_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER4_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER4_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_IVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_OVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced13_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER13_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER13_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_IVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_OVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_OVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_OVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced10_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_IVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_IVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_OVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced5_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_IVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_IVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_IVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER5_TIM_CH1N_PAD_SEL,ADVANCED_TIMER5_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2N_PAD_SEL,ADVANCED_TIMER5_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3N_PAD_SEL,ADVANCED_TIMER5_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_OVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: SAI0
+ * \note   Auto-generated, used by 48 test case(s)
+ */
+void board_sai0_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_FS_IOF_OVAL,SAI0_SAI0_A_FS_PAD_SEL,SAI0_SAI0_A_FS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_SCK_IOF_OVAL,SAI0_SAI0_A_SCK_PAD_SEL,SAI0_SAI0_A_SCK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_A_MCLK_IOF_OVAL,SAI0_SAI0_A_MCLK_PAD_SEL,SAI0_SAI0_A_MCLK_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_A_SD0_IOF_IVAL,SAI0_SAI0_A_SD0_PAD_SEL,SAI0_SAI0_A_SD0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_A_SD1_IOF_IVAL,SAI0_SAI0_A_SD1_PAD_SEL,SAI0_SAI0_A_SD1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_A_SD2_IOF_IVAL,SAI0_SAI0_A_SD2_PAD_SEL,SAI0_SAI0_A_SD2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_A_SD3_IOF_IVAL,SAI0_SAI0_A_SD3_PAD_SEL,SAI0_SAI0_A_SD3_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_FS_IOF_IVAL,SAI0_SAI0_B_FS_PAD_SEL,SAI0_SAI0_B_FS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_SCK_IOF_IVAL,SAI0_SAI0_B_SCK_PAD_SEL,SAI0_SAI0_B_SCK_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,SAI0_SAI0_B_MCLK_IOF_IVAL,SAI0_SAI0_B_MCLK_PAD_SEL,SAI0_SAI0_A_MCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_B_SD0_IOF_OVAL,SAI0_SAI0_B_SD0_PAD_SEL,SAI0_SAI0_B_SD0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_B_SD1_IOF_OVAL,SAI0_SAI0_B_SD1_PAD_SEL,SAI0_SAI0_B_SD1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_B_SD2_IOF_OVAL,SAI0_SAI0_B_SD2_PAD_SEL,SAI0_SAI0_B_SD2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,SAI0_SAI0_B_SD3_IOF_OVAL,SAI0_SAI0_B_SD3_PAD_SEL,SAI0_SAI0_B_SD3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_SCK_IOF_OVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_CS_0_IOF_OVAL, QSPI6_CS_0_PAD_SEL, QSPI6_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_OVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_IVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C2, I2C3
+ * \note   Auto-generated, used by 128 test case(s)
+ */
+void board_i2c2_i2c3_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C3_SCL_IOF_IVAL, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C3_SCL_IOF_OVAL, I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C3_SDA_IOF_IVAL, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C3_SDA_IOF_OVAL, I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C3_SCL_PAD_SEL, I2C3_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C3_SDA_PAD_SEL, I2C3_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SCL_IOF_IVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SCL_IOF_OVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SDA_IOF_IVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SDA_IOF_OVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced7_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER7_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER7_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_IVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_OVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced15_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_IVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_IVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_OVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_OVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced4_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER4_TIM_CH1N_PAD_SEL,ADVANCED_TIMER4_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_IVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_IVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART6
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart6_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART6_TX_IOF_OVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_RX_IOF_IVAL,USART6_RX_PAD_SEL,USART6_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced5_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_IVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_IVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_OVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI3, QSPI4
+ * \note   Auto-generated, used by 40 test case(s)
+ */
+void board_qspi3_qspi4_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_SCK_IOF_OVAL, QSPI3_SCK_PAD_SEL, QSPI3_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_CS_0_IOF_OVAL, QSPI3_CS_0_PAD_SEL, QSPI3_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_0_IOF_IVAL, QSPI3_DQ_0_PAD_SEL, QSPI3_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_0_IOF_OVAL, QSPI3_DQ_0_PAD_SEL, QSPI3_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_1_IOF_IVAL, QSPI3_DQ_1_PAD_SEL, QSPI3_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_1_IOF_OVAL, QSPI3_DQ_1_PAD_SEL, QSPI3_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_SCK_IOF_IVAL, QSPI4_SCK_PAD_SEL, QSPI4_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_CS_0_IOF_IVAL, QSPI4_CS_0_PAD_SEL, QSPI4_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_IVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_OVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_IVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_OVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER0_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER0_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_IVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_OVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced12_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER12_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER12_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_IVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_OVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced14_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER14_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER14_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_OVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_OVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_OVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_OVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced11_init_v5(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER11_TIM_CH1N_PAD_SEL,ADVANCED_TIMER11_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_IVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_IVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI5, QSPI6
+ * \note   Auto-generated, used by 40 test case(s)
+ */
+void board_qspi5_qspi6_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_SCK_IOF_OVAL, QSPI5_SCK_PAD_SEL, QSPI5_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_CS_0_IOF_OVAL, QSPI5_CS_0_PAD_SEL, QSPI5_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_0_IOF_IVAL, QSPI5_DQ_0_PAD_SEL, QSPI5_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_0_IOF_OVAL, QSPI5_DQ_0_PAD_SEL, QSPI5_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI5_DQ_1_IOF_IVAL, QSPI5_DQ_1_PAD_SEL, QSPI5_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI5_DQ_1_IOF_OVAL, QSPI5_DQ_1_PAD_SEL, QSPI5_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_CS_0_IOF_IVAL, QSPI6_CS_0_PAD_SEL, QSPI6_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_OVAL, QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_IVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL, QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced7_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_IVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_IVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_IVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER7_TIM_CH1N_PAD_SEL,ADVANCED_TIMER7_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2N_PAD_SEL,ADVANCED_TIMER7_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3N_PAD_SEL,ADVANCED_TIMER7_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_OVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced15_init_v4(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER15_TIM_CH1N_PAD_SEL,ADVANCED_TIMER15_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_IVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_IVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced1_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_IVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_IVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_IVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER1_TIM_CH1N_PAD_SEL,ADVANCED_TIMER1_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2N_PAD_SEL,ADVANCED_TIMER1_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3N_PAD_SEL,ADVANCED_TIMER1_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_OVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced15_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_IVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_OVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_OVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_OVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI3
+ * \note   Auto-generated, used by 72 test case(s)
+ */
+void board_qspi3_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_SCK_IOF_OVAL, QSPI3_SCK_PAD_SEL, QSPI3_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_CS_0_IOF_OVAL, QSPI3_CS_0_PAD_SEL, QSPI3_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_0_IOF_IVAL, QSPI3_DQ_0_PAD_SEL, QSPI3_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_0_IOF_OVAL, QSPI3_DQ_0_PAD_SEL, QSPI3_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_1_IOF_IVAL, QSPI3_DQ_1_PAD_SEL, QSPI3_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_1_IOF_OVAL, QSPI3_DQ_1_PAD_SEL, QSPI3_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_2_IOF_IVAL, QSPI3_DQ_2_PAD_SEL, QSPI3_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_2_IOF_OVAL, QSPI3_DQ_2_PAD_SEL, QSPI3_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_3_IOF_IVAL, QSPI3_DQ_3_PAD_SEL, QSPI3_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_3_IOF_OVAL, QSPI3_DQ_3_PAD_SEL, QSPI3_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced0_init_v6(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_OVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART7, USART8
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart7_usart8_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_TX_IOF_IVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_RX_IOF_IVAL,USART7_RX_PAD_SEL,USART7_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_TX_IOF_OVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_TX_IOF_IVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_RX_IOF_IVAL,USART8_RX_PAD_SEL,USART8_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART8_TX_IOF_OVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced2_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER2_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER2_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_IVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_OVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced14_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER14_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER14_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_IVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_OVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_OVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_OVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced15_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER15_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER15_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER15_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER15_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_OVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_OVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_OVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_OVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced7_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER7_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER7_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH1_IOF_OVAL,ADVANCED_TIMER7_TIM_CH1_PAD_SEL,ADVANCED_TIMER7_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH2_IOF_OVAL,ADVANCED_TIMER7_TIM_CH2_PAD_SEL,ADVANCED_TIMER7_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH3_IOF_OVAL,ADVANCED_TIMER7_TIM_CH3_PAD_SEL,ADVANCED_TIMER7_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER7_TIM_CH4_IOF_OVAL,ADVANCED_TIMER7_TIM_CH4_PAD_SEL,ADVANCED_TIMER7_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced2_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER2_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER2_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER2_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER2_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_OVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_OVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI4
+ * \note   Auto-generated, used by 72 test case(s)
+ */
+void board_qspi4_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_SCK_IOF_OVAL, QSPI4_SCK_PAD_SEL, QSPI4_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_CS_0_IOF_OVAL, QSPI4_CS_0_PAD_SEL, QSPI4_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_IVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_OVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_IVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_OVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_2_IOF_IVAL, QSPI4_DQ_2_PAD_SEL, QSPI4_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_2_IOF_OVAL, QSPI4_DQ_2_PAD_SEL, QSPI4_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_3_IOF_IVAL, QSPI4_DQ_3_PAD_SEL, QSPI4_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_3_IOF_OVAL, QSPI4_DQ_3_PAD_SEL, QSPI4_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART1, USART2
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart1_usart2_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_TX_IOF_OVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_RX_IOF_IVAL,USART1_RX_PAD_SEL,USART1_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_RTS_IOF_OVAL,USART1_RTS_PAD_SEL,USART1_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_CTS_IOF_IVAL,USART1_CTS_PAD_SEL,USART1_CTS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART2_TX_IOF_OVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_RX_IOF_IVAL,USART2_RX_PAD_SEL,USART2_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART2_RTS_IOF_OVAL,USART2_RTS_PAD_SEL,USART2_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_CTS_IOF_IVAL,USART2_CTS_PAD_SEL,USART2_CTS_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: DISP0
+ * \note   Auto-generated, used by 56 test case(s)
+ */
+void board_disp0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_HS_IOF_OVAL, DISP0_DISP_HS_PAD_SEL, DISP0_DISP_HS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_VS_IOF_OVAL, DISP0_DISP_VS_PAD_SEL, DISP0_DISP_VS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_DE_IOF_OVAL, DISP0_DISP_DE_PAD_SEL, DISP0_DISP_DE_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_PIXCLK_IOF_OVAL, DISP0_DISP_PIXCLK_PAD_SEL, DISP0_DISP_PIXCLK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED0_IOF_OVAL, DISP0_DISP_RED0_PAD_SEL, DISP0_DISP_RED0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED1_IOF_OVAL, DISP0_DISP_RED1_PAD_SEL, DISP0_DISP_RED1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED2_IOF_OVAL, DISP0_DISP_RED2_PAD_SEL, DISP0_DISP_RED2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED3_IOF_OVAL, DISP0_DISP_RED3_PAD_SEL, DISP0_DISP_RED3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED4_IOF_OVAL, DISP0_DISP_RED4_PAD_SEL, DISP0_DISP_RED4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED5_IOF_OVAL, DISP0_DISP_RED5_PAD_SEL, DISP0_DISP_RED5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED6_IOF_OVAL, DISP0_DISP_RED6_PAD_SEL, DISP0_DISP_RED6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED7_IOF_OVAL, DISP0_DISP_RED7_PAD_SEL, DISP0_DISP_RED7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN0_IOF_OVAL, DISP0_DISP_GREEN0_PAD_SEL, DISP0_DISP_GREEN0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN1_IOF_OVAL, DISP0_DISP_GREEN1_PAD_SEL, DISP0_DISP_GREEN1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN2_IOF_OVAL, DISP0_DISP_GREEN2_PAD_SEL, DISP0_DISP_GREEN2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN3_IOF_OVAL, DISP0_DISP_GREEN3_PAD_SEL, DISP0_DISP_GREEN3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN4_IOF_OVAL, DISP0_DISP_GREEN4_PAD_SEL, DISP0_DISP_GREEN4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN5_IOF_OVAL, DISP0_DISP_GREEN5_PAD_SEL, DISP0_DISP_GREEN5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN6_IOF_OVAL, DISP0_DISP_GREEN6_PAD_SEL, DISP0_DISP_GREEN6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN7_IOF_OVAL, DISP0_DISP_GREEN7_PAD_SEL, DISP0_DISP_GREEN7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE0_IOF_OVAL, DISP0_DISP_BLUE0_PAD_SEL, DISP0_DISP_BLUE0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE1_IOF_OVAL, DISP0_DISP_BLUE1_PAD_SEL, DISP0_DISP_BLUE1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE2_IOF_OVAL, DISP0_DISP_BLUE2_PAD_SEL, DISP0_DISP_BLUE2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE3_IOF_OVAL, DISP0_DISP_BLUE3_PAD_SEL, DISP0_DISP_BLUE3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE4_IOF_OVAL, DISP0_DISP_BLUE4_PAD_SEL, DISP0_DISP_BLUE4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE5_IOF_OVAL, DISP0_DISP_BLUE5_PAD_SEL, DISP0_DISP_BLUE5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE6_IOF_OVAL, DISP0_DISP_BLUE6_PAD_SEL, DISP0_DISP_BLUE6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE7_IOF_OVAL, DISP0_DISP_BLUE7_PAD_SEL, DISP0_DISP_BLUE7_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART5
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart5_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_TX_IOF_OVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_RX_IOF_IVAL,USART5_RX_PAD_SEL,USART5_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced12_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER12_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER12_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_OVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_OVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6, USART11
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_usart11_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_SCLK_IOF_OVAL,USART11_SCLK_PAD_SEL,USART11_SCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_TX_IOF_OVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_RX_IOF_IVAL,USART11_RX_PAD_SEL,USART11_RX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL,QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL,QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced5_init_v5(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_OVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_OVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART3, USART4
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart3_usart4_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_TX_IOF_IVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_RX_IOF_IVAL,USART3_RX_PAD_SEL,USART3_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_TX_IOF_OVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_TX_IOF_IVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART4_RX_IOF_IVAL,USART4_RX_PAD_SEL,USART4_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART4_TX_IOF_OVAL,USART4_TX_PAD_SEL,USART4_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced9_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1N_PAD_SEL,ADVANCED_TIMER9_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_IVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_IVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced6_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_IVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_OVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced11_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER11_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER11_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_OVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_OVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced5_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER5_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER5_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_IVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_OVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced9_lgpio0_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_IVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_IVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_IVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1N_PAD_SEL,ADVANCED_TIMER9_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2N_PAD_SEL,ADVANCED_TIMER9_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3N_PAD_SEL,ADVANCED_TIMER9_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART9
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart9_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_TX_IOF_OVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_RX_IOF_IVAL,USART9_RX_PAD_SEL,USART9_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced0_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_IVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH4_IOF_OVAL,ADVANCED_TIMER0_TIM_CH4_PAD_SEL,ADVANCED_TIMER0_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: DCMI0, DISP0
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_dcmi0_disp0_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_HS_IOF_OVAL, DISP0_DISP_HS_PAD_SEL, DISP0_DISP_HS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_VS_IOF_OVAL, DISP0_DISP_VS_PAD_SEL, DISP0_DISP_VS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_DE_IOF_OVAL, DISP0_DISP_DE_PAD_SEL, DISP0_DISP_DE_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_PIXCLK_IOF_OVAL, DISP0_DISP_PIXCLK_PAD_SEL, DISP0_DISP_PIXCLK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED0_IOF_OVAL, DISP0_DISP_RED0_PAD_SEL, DISP0_DISP_RED0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED1_IOF_OVAL, DISP0_DISP_RED1_PAD_SEL, DISP0_DISP_RED1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED2_IOF_OVAL, DISP0_DISP_RED2_PAD_SEL, DISP0_DISP_RED2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED3_IOF_OVAL, DISP0_DISP_RED3_PAD_SEL, DISP0_DISP_RED3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED4_IOF_OVAL, DISP0_DISP_RED4_PAD_SEL, DISP0_DISP_RED4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED5_IOF_OVAL, DISP0_DISP_RED5_PAD_SEL, DISP0_DISP_RED5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED6_IOF_OVAL, DISP0_DISP_RED6_PAD_SEL, DISP0_DISP_RED6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_RED7_IOF_OVAL, DISP0_DISP_RED7_PAD_SEL, DISP0_DISP_RED7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN0_IOF_OVAL, DISP0_DISP_GREEN0_PAD_SEL, DISP0_DISP_GREEN0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN1_IOF_OVAL, DISP0_DISP_GREEN1_PAD_SEL, DISP0_DISP_GREEN1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN2_IOF_OVAL, DISP0_DISP_GREEN2_PAD_SEL, DISP0_DISP_GREEN2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN3_IOF_OVAL, DISP0_DISP_GREEN3_PAD_SEL, DISP0_DISP_GREEN3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN4_IOF_OVAL, DISP0_DISP_GREEN4_PAD_SEL, DISP0_DISP_GREEN4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN5_IOF_OVAL, DISP0_DISP_GREEN5_PAD_SEL, DISP0_DISP_GREEN5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN6_IOF_OVAL, DISP0_DISP_GREEN6_PAD_SEL, DISP0_DISP_GREEN6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_GREEN7_IOF_OVAL, DISP0_DISP_GREEN7_PAD_SEL, DISP0_DISP_GREEN7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE0_IOF_OVAL, DISP0_DISP_BLUE0_PAD_SEL, DISP0_DISP_BLUE0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE1_IOF_OVAL, DISP0_DISP_BLUE1_PAD_SEL, DISP0_DISP_BLUE1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE2_IOF_OVAL, DISP0_DISP_BLUE2_PAD_SEL, DISP0_DISP_BLUE2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE3_IOF_OVAL, DISP0_DISP_BLUE3_PAD_SEL, DISP0_DISP_BLUE3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE4_IOF_OVAL, DISP0_DISP_BLUE4_PAD_SEL, DISP0_DISP_BLUE4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE5_IOF_OVAL, DISP0_DISP_BLUE5_PAD_SEL, DISP0_DISP_BLUE5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE6_IOF_OVAL, DISP0_DISP_BLUE6_PAD_SEL, DISP0_DISP_BLUE6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DISP0_DISP_BLUE7_IOF_OVAL, DISP0_DISP_BLUE7_PAD_SEL, DISP0_DISP_BLUE7_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_VS_IOF_IVAL, DCMI0_DCMI_VS_PAD_SEL, DCMI0_DCMI_VS_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_HS_IOF_IVAL, DCMI0_DCMI_HS_PAD_SEL, DCMI0_DCMI_HS_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX_CLK_IOF_IVAL, DCMI0_DCMI_PIX_CLK_PAD_SEL, DCMI0_DCMI_PIX_CLK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX0_IOF_IVAL, DCMI0_DCMI_PIX0_PAD_SEL, DCMI0_DCMI_PIX0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX1_IOF_IVAL, DCMI0_DCMI_PIX1_PAD_SEL, DCMI0_DCMI_PIX1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX2_IOF_IVAL, DCMI0_DCMI_PIX2_PAD_SEL, DCMI0_DCMI_PIX2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX3_IOF_IVAL, DCMI0_DCMI_PIX3_PAD_SEL, DCMI0_DCMI_PIX3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX4_IOF_IVAL, DCMI0_DCMI_PIX4_PAD_SEL, DCMI0_DCMI_PIX4_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX5_IOF_IVAL, DCMI0_DCMI_PIX5_PAD_SEL, DCMI0_DCMI_PIX5_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX6_IOF_IVAL, DCMI0_DCMI_PIX6_PAD_SEL, DCMI0_DCMI_PIX6_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX7_IOF_IVAL, DCMI0_DCMI_PIX7_PAD_SEL, DCMI0_DCMI_PIX7_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX8_IOF_IVAL, DCMI0_DCMI_PIX8_PAD_SEL, DCMI0_DCMI_PIX0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX9_IOF_IVAL, DCMI0_DCMI_PIX9_PAD_SEL, DCMI0_DCMI_PIX1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX10_IOF_IVAL, DCMI0_DCMI_PIX10_PAD_SEL, DCMI0_DCMI_PIX2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX11_IOF_IVAL, DCMI0_DCMI_PIX11_PAD_SEL, DCMI0_DCMI_PIX3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX12_IOF_IVAL, DCMI0_DCMI_PIX12_PAD_SEL, DCMI0_DCMI_PIX4_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX13_IOF_IVAL, DCMI0_DCMI_PIX13_PAD_SEL, DCMI0_DCMI_PIX5_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX14_IOF_IVAL, DCMI0_DCMI_PIX14_PAD_SEL, DCMI0_DCMI_PIX6_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, DCMI0_DCMI_PIX15_IOF_IVAL, DCMI0_DCMI_PIX15_PAD_SEL, DCMI0_DCMI_PIX7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, DCMI0_DCMI_CAMCLK_IOF_OVAL, DCMI0_DCMI_CAMCLK_PAD_SEL, DCMI0_DCMI_CAMCLK_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6, USART1
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_usart1_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_SCLK_IOF_OVAL,USART1_SCLK_PAD_SEL,USART1_SCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_TX_IOF_OVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_RX_IOF_IVAL,USART1_RX_PAD_SEL,USART1_RX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL,QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL,QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART7, USART8
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart7_usart8_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_TX_IOF_OVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_RX_IOF_IVAL,USART7_RX_PAD_SEL,USART7_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_RTS_IOF_OVAL,USART7_RTS_PAD_SEL,USART7_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_CTS_IOF_IVAL,USART7_CTS_PAD_SEL,USART7_CTS_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART8_TX_IOF_OVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_RX_IOF_IVAL,USART8_RX_PAD_SEL,USART8_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART8_RTS_IOF_OVAL,USART8_RTS_PAD_SEL,USART8_RTS_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_CTS_IOF_IVAL,USART8_CTS_PAD_SEL,USART8_CTS_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced4_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_IVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_IVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_OVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced11_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH1_IOF_IVAL,ADVANCED_TIMER11_TIM_CH1_PAD_SEL,ADVANCED_TIMER11_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH2_IOF_OVAL,ADVANCED_TIMER11_TIM_CH2_PAD_SEL,ADVANCED_TIMER11_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH3_IOF_OVAL,ADVANCED_TIMER11_TIM_CH3_PAD_SEL,ADVANCED_TIMER11_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER11_TIM_CH4_IOF_OVAL,ADVANCED_TIMER11_TIM_CH4_PAD_SEL,ADVANCED_TIMER11_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced9_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER9_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER9_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_OVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced14_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_IVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_OVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_OVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_OVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: XKAN1
+ * \note   Auto-generated, used by 104 test case(s)
+ */
+void board_xkan1_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XKAN1_XKAN_RX_IOF_IVAL, XKAN1_XKAN_RX_PAD_SEL, XKAN1_XKAN_RX_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XKAN1_XKAN_TX_IOF_OVAL, XKAN1_XKAN_TX_PAD_SEL, XKAN1_XKAN_TX_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced3_init_v7(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH1_IOF_OVAL,ADVANCED_TIMER3_TIM_CH1_PAD_SEL,ADVANCED_TIMER3_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH2_IOF_OVAL,ADVANCED_TIMER3_TIM_CH2_PAD_SEL,ADVANCED_TIMER3_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH3_IOF_OVAL,ADVANCED_TIMER3_TIM_CH3_PAD_SEL,ADVANCED_TIMER3_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER3_TIM_CH4_IOF_OVAL,ADVANCED_TIMER3_TIM_CH4_PAD_SEL,ADVANCED_TIMER3_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced4_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER4_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER4_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_OVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_OVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced9_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER9_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER9_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_IVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_OVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART7, USART8
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_usart7_usart8_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_TX_IOF_OVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_RX_IOF_IVAL,USART7_RX_PAD_SEL,USART7_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART8_TX_IOF_OVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_RX_IOF_IVAL,USART8_RX_PAD_SEL,USART8_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI
+ * \note   Auto-generated, used by 40 test case(s)
+ */
+void board_qspi_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_SCK_IOF_OVAL, QSPI_XIP1_SCK_PAD_SEL, QSPI_XIP1_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_CS_0_IOF_OVAL, QSPI_XIP1_CS_0_PAD_SEL, QSPI_XIP1_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_0_IOF_IVAL, QSPI_XIP1_DQ_0_PAD_SEL, QSPI_XIP1_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_0_IOF_OVAL, QSPI_XIP1_DQ_0_PAD_SEL, QSPI_XIP1_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_1_IOF_IVAL, QSPI_XIP1_DQ_1_PAD_SEL, QSPI_XIP1_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_1_IOF_OVAL, QSPI_XIP1_DQ_1_PAD_SEL, QSPI_XIP1_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_2_IOF_IVAL, QSPI_XIP1_DQ_2_PAD_SEL, QSPI_XIP1_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_2_IOF_OVAL, QSPI_XIP1_DQ_2_PAD_SEL, QSPI_XIP1_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_3_IOF_IVAL, QSPI_XIP1_DQ_3_PAD_SEL, QSPI_XIP1_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_3_IOF_OVAL, QSPI_XIP1_DQ_3_PAD_SEL, QSPI_XIP1_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_4_IOF_IVAL, QSPI_XIP1_DQ_4_PAD_SEL, QSPI_XIP1_DQ_4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_4_IOF_OVAL, QSPI_XIP1_DQ_4_PAD_SEL, QSPI_XIP1_DQ_4_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_5_IOF_IVAL, QSPI_XIP1_DQ_5_PAD_SEL, QSPI_XIP1_DQ_5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_5_IOF_OVAL, QSPI_XIP1_DQ_5_PAD_SEL, QSPI_XIP1_DQ_5_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_6_IOF_IVAL, QSPI_XIP1_DQ_6_PAD_SEL, QSPI_XIP1_DQ_6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_6_IOF_OVAL, QSPI_XIP1_DQ_6_PAD_SEL, QSPI_XIP1_DQ_6_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQ_7_IOF_IVAL, QSPI_XIP1_DQ_7_PAD_SEL, QSPI_XIP1_DQ_7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQ_7_IOF_OVAL, QSPI_XIP1_DQ_7_PAD_SEL, QSPI_XIP1_DQ_7_HS_SEL, 0, 0);
+
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP1_DQS_IOF_OVAL, QSPI_XIP1_DQS_PAD_SEL, QSPI_XIP1_DQS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP1_DQS_IOF_OVAL, QSPI_XIP1_DQS_PAD_SEL, QSPI_XIP1_DQS_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: I2C1, I2C2
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_i2c1_i2c2_init_v2(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C1_SCL_IOF_IVAL, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C1_SCL_IOF_OVAL, I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C1_SDA_IOF_IVAL, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C1_SDA_IOF_OVAL, I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C1_SMBALERT_IOF_IVAL, I2C1_SMBALERT_PAD_SEL, I2C1_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C1_SMBALERT_IOF_OVAL, I2C1_SMBALERT_PAD_SEL, I2C1_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C1_SCL_PAD_SEL, I2C1_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C1_SDA_PAD_SEL, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C1_SMBALERT_PAD_SEL, I2C1_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SCL_IOF_IVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SCL_IOF_OVAL, I2C2_SCL_PAD_SEL,I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SDA_IOF_IVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SDA_IOF_OVAL, I2C2_SDA_PAD_SEL,I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,I2C2_SMBALERT_IOF_IVAL, I2C2_SMBALERT_PAD_SEL, I2C2_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,I2C2_SMBALERT_IOF_OVAL, I2C2_SMBALERT_PAD_SEL, I2C2_SMBALERT_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SCL_PAD_SEL, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SDA_PAD_SEL, I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE,I2C2_SMBALERT_PAD_SEL, I2C2_SMBALERT_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI3, QSPI4
+ * \note   Auto-generated, used by 56 test case(s)
+ */
+void board_qspi3_qspi4_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_SCK_IOF_OVAL, QSPI3_SCK_PAD_SEL, QSPI3_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_CS_0_IOF_OVAL, QSPI3_CS_0_PAD_SEL, QSPI3_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_0_IOF_IVAL, QSPI3_DQ_0_PAD_SEL, QSPI3_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_0_IOF_OVAL, QSPI3_DQ_0_PAD_SEL, QSPI3_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_1_IOF_IVAL, QSPI3_DQ_1_PAD_SEL, QSPI3_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_1_IOF_OVAL, QSPI3_DQ_1_PAD_SEL, QSPI3_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_2_IOF_IVAL, QSPI3_DQ_2_PAD_SEL, QSPI3_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_2_IOF_OVAL, QSPI3_DQ_2_PAD_SEL, QSPI3_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI3_DQ_3_IOF_IVAL, QSPI3_DQ_3_PAD_SEL, QSPI3_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI3_DQ_3_IOF_OVAL, QSPI3_DQ_3_PAD_SEL, QSPI3_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_SCK_IOF_IVAL, QSPI4_SCK_PAD_SEL, QSPI4_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_CS_0_IOF_IVAL, QSPI4_CS_0_PAD_SEL, QSPI4_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_IVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_0_IOF_OVAL, QSPI4_DQ_0_PAD_SEL, QSPI4_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_IVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_1_IOF_OVAL, QSPI4_DQ_1_PAD_SEL, QSPI4_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_2_IOF_IVAL, QSPI4_DQ_2_PAD_SEL, QSPI4_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_2_IOF_OVAL, QSPI4_DQ_2_PAD_SEL, QSPI4_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI4_DQ_3_IOF_IVAL, QSPI4_DQ_3_PAD_SEL, QSPI4_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI4_DQ_3_IOF_OVAL, QSPI4_DQ_3_PAD_SEL, QSPI4_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced4_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER4_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER4_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER4_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER4_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_OVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_OVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced2_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_IVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_IVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_OVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced6_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER6_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER6_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_OVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_OVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced14_init_v6(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_OVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_OVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_OVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_OVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: I3C0
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_i3c0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I3C0_SCL_IOF_IVAL, I3C0_SCL_PAD_SEL, I3C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I3C0_SCL_IOF_OVAL, I3C0_SCL_PAD_SEL, I3C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I3C0_SDA_IOF_IVAL, I3C0_SDA_PAD_SEL, I3C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I3C0_SDA_IOF_OVAL, I3C0_SDA_PAD_SEL, I3C0_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I3C0_SCL_PAD_SEL, I3C0_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, I3C0_SDA_PAD_SEL, I3C0_SDA_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: USART7, USART8
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart7_usart8_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART7_TX_IOF_IVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART7_TX_IOF_OVAL,USART7_TX_PAD_SEL,USART7_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART8_TX_IOF_IVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART8_TX_IOF_OVAL,USART8_TX_PAD_SEL,USART8_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: GMC0
+ * \note   Auto-generated, used by 40 test case(s)
+ */
+void board_gmc0_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_CLK_IOF_OVAL, GMC0_SDR_CLK_PAD_SEL, GMC0_SDR_CLK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_CKE_0_IOF_OVAL, GMC0_SDR_CKE_0_PAD_SEL, GMC0_SDR_CKE_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_CKE_1_IOF_OVAL, GMC0_SDR_CKE_1_PAD_SEL, GMC0_SDR_CKE_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_CS_N_0_IOF_OVAL, GMC0_SDR_CS_N_0_PAD_SEL, GMC0_SDR_CS_N_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_CS_N_1_IOF_OVAL, GMC0_SDR_CS_N_1_PAD_SEL, GMC0_SDR_CS_N_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_RAS_N_IOF_OVAL, GMC0_SDR_RAS_N_PAD_SEL, GMC0_SDR_RAS_N_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_CAS_N_IOF_OVAL, GMC0_SDR_CAS_N_PAD_SEL, GMC0_SDR_CAS_N_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_SDR_WE_N_IOF_OVAL, GMC0_SDR_WE_N_PAD_SEL, GMC0_SDR_WE_N_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_0_IOF_OVAL, GMC0_O_GMC_NBL_0_PAD_SEL, GMC0_O_GMC_NBL_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_1_IOF_OVAL, GMC0_O_GMC_NBL_1_PAD_SEL, GMC0_O_GMC_NBL_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_2_IOF_OVAL, GMC0_O_GMC_NBL_2_PAD_SEL, GMC0_O_GMC_NBL_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, GMC0_O_GMC_NBL_3_IOF_OVAL, GMC0_O_GMC_NBL_3_PAD_SEL, GMC0_O_GMC_NBL_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_14_IOF_OVAL, GMC0_GMC_ADDR_14_PAD_SEL, GMC0_GMC_ADDR_14_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_15_IOF_OVAL, GMC0_GMC_ADDR_15_PAD_SEL, GMC0_GMC_ADDR_15_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_0_IOF_OVAL, GMC0_GMC_ADDR_0_PAD_SEL, GMC0_GMC_ADDR_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_1_IOF_OVAL, GMC0_GMC_ADDR_1_PAD_SEL, GMC0_GMC_ADDR_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_2_IOF_OVAL, GMC0_GMC_ADDR_2_PAD_SEL, GMC0_GMC_ADDR_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_3_IOF_OVAL, GMC0_GMC_ADDR_3_PAD_SEL, GMC0_GMC_ADDR_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_4_IOF_OVAL, GMC0_GMC_ADDR_4_PAD_SEL, GMC0_GMC_ADDR_4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_5_IOF_OVAL, GMC0_GMC_ADDR_5_PAD_SEL, GMC0_GMC_ADDR_5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_6_IOF_OVAL, GMC0_GMC_ADDR_6_PAD_SEL, GMC0_GMC_ADDR_6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_7_IOF_OVAL, GMC0_GMC_ADDR_7_PAD_SEL, GMC0_GMC_ADDR_7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_8_IOF_OVAL, GMC0_GMC_ADDR_8_PAD_SEL, GMC0_GMC_ADDR_8_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_9_IOF_OVAL, GMC0_GMC_ADDR_9_PAD_SEL, GMC0_GMC_ADDR_9_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_10_IOF_OVAL, GMC0_GMC_ADDR_10_PAD_SEL, GMC0_GMC_ADDR_10_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_11_IOF_OVAL, GMC0_GMC_ADDR_11_PAD_SEL, GMC0_GMC_ADDR_11_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_12_IOF_OVAL, GMC0_GMC_ADDR_12_PAD_SEL, GMC0_GMC_ADDR_12_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_13_IOF_OVAL, GMC0_GMC_ADDR_13_PAD_SEL, GMC0_GMC_ADDR_13_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_16_IOF_OVAL, GMC0_GMC_ADDR_16_PAD_SEL, GMC0_GMC_ADDR_16_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_17_IOF_OVAL, GMC0_GMC_ADDR_17_PAD_SEL, GMC0_GMC_ADDR_17_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_18_IOF_OVAL, GMC0_GMC_ADDR_18_PAD_SEL, GMC0_GMC_ADDR_18_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_19_IOF_OVAL, GMC0_GMC_ADDR_19_PAD_SEL, GMC0_GMC_ADDR_19_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_20_IOF_OVAL, GMC0_GMC_ADDR_20_PAD_SEL, GMC0_GMC_ADDR_20_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_21_IOF_OVAL, GMC0_GMC_ADDR_21_PAD_SEL, GMC0_GMC_ADDR_21_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_22_IOF_OVAL, GMC0_GMC_ADDR_22_PAD_SEL, GMC0_GMC_ADDR_22_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_23_IOF_OVAL, GMC0_GMC_ADDR_23_PAD_SEL, GMC0_GMC_ADDR_23_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_24_IOF_OVAL, GMC0_GMC_ADDR_24_PAD_SEL, GMC0_GMC_ADDR_24_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_ADDR_25_IOF_OVAL, GMC0_GMC_ADDR_25_PAD_SEL, GMC0_GMC_ADDR_25_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_0_IOF_IVAL, GMC0_GMC_DQ_0_PAD_SEL, GMC0_GMC_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_0_IOF_OVAL, GMC0_GMC_DQ_0_PAD_SEL, GMC0_GMC_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_1_IOF_IVAL, GMC0_GMC_DQ_1_PAD_SEL, GMC0_GMC_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_1_IOF_OVAL, GMC0_GMC_DQ_1_PAD_SEL, GMC0_GMC_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_2_IOF_IVAL, GMC0_GMC_DQ_2_PAD_SEL, GMC0_GMC_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_2_IOF_OVAL, GMC0_GMC_DQ_2_PAD_SEL, GMC0_GMC_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_3_IOF_IVAL, GMC0_GMC_DQ_3_PAD_SEL, GMC0_GMC_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_3_IOF_OVAL, GMC0_GMC_DQ_3_PAD_SEL, GMC0_GMC_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_4_IOF_IVAL, GMC0_GMC_DQ_4_PAD_SEL, GMC0_GMC_DQ_4_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_4_IOF_OVAL, GMC0_GMC_DQ_4_PAD_SEL, GMC0_GMC_DQ_4_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_5_IOF_IVAL, GMC0_GMC_DQ_5_PAD_SEL, GMC0_GMC_DQ_5_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_5_IOF_OVAL, GMC0_GMC_DQ_5_PAD_SEL, GMC0_GMC_DQ_5_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_6_IOF_IVAL, GMC0_GMC_DQ_6_PAD_SEL, GMC0_GMC_DQ_6_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_6_IOF_OVAL, GMC0_GMC_DQ_6_PAD_SEL, GMC0_GMC_DQ_6_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_7_IOF_IVAL, GMC0_GMC_DQ_7_PAD_SEL, GMC0_GMC_DQ_7_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_7_IOF_OVAL, GMC0_GMC_DQ_7_PAD_SEL, GMC0_GMC_DQ_7_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_8_IOF_IVAL, GMC0_GMC_DQ_8_PAD_SEL, GMC0_GMC_DQ_8_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_8_IOF_OVAL, GMC0_GMC_DQ_8_PAD_SEL, GMC0_GMC_DQ_8_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_9_IOF_IVAL, GMC0_GMC_DQ_9_PAD_SEL, GMC0_GMC_DQ_9_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_9_IOF_OVAL, GMC0_GMC_DQ_9_PAD_SEL, GMC0_GMC_DQ_9_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_10_IOF_IVAL, GMC0_GMC_DQ_10_PAD_SEL, GMC0_GMC_DQ_10_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_10_IOF_OVAL, GMC0_GMC_DQ_10_PAD_SEL, GMC0_GMC_DQ_10_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_11_IOF_IVAL, GMC0_GMC_DQ_11_PAD_SEL, GMC0_GMC_DQ_11_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_11_IOF_OVAL, GMC0_GMC_DQ_11_PAD_SEL, GMC0_GMC_DQ_11_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_12_IOF_IVAL, GMC0_GMC_DQ_12_PAD_SEL, GMC0_GMC_DQ_12_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_12_IOF_OVAL, GMC0_GMC_DQ_12_PAD_SEL, GMC0_GMC_DQ_12_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_13_IOF_IVAL, GMC0_GMC_DQ_13_PAD_SEL, GMC0_GMC_DQ_13_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_13_IOF_OVAL, GMC0_GMC_DQ_13_PAD_SEL, GMC0_GMC_DQ_13_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_14_IOF_IVAL, GMC0_GMC_DQ_14_PAD_SEL, GMC0_GMC_DQ_14_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_14_IOF_OVAL, GMC0_GMC_DQ_14_PAD_SEL, GMC0_GMC_DQ_14_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_15_IOF_IVAL, GMC0_GMC_DQ_15_PAD_SEL, GMC0_GMC_DQ_15_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_15_IOF_OVAL, GMC0_GMC_DQ_15_PAD_SEL, GMC0_GMC_DQ_15_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_16_IOF_IVAL, GMC0_GMC_DQ_16_PAD_SEL, GMC0_GMC_DQ_16_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_16_IOF_OVAL, GMC0_GMC_DQ_16_PAD_SEL, GMC0_GMC_DQ_16_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_17_IOF_IVAL, GMC0_GMC_DQ_17_PAD_SEL, GMC0_GMC_DQ_17_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_17_IOF_OVAL, GMC0_GMC_DQ_17_PAD_SEL, GMC0_GMC_DQ_17_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_18_IOF_IVAL, GMC0_GMC_DQ_18_PAD_SEL, GMC0_GMC_DQ_18_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_18_IOF_OVAL, GMC0_GMC_DQ_18_PAD_SEL, GMC0_GMC_DQ_18_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_19_IOF_IVAL, GMC0_GMC_DQ_19_PAD_SEL, GMC0_GMC_DQ_19_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_19_IOF_OVAL, GMC0_GMC_DQ_19_PAD_SEL, GMC0_GMC_DQ_19_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_20_IOF_IVAL, GMC0_GMC_DQ_20_PAD_SEL, GMC0_GMC_DQ_20_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_20_IOF_OVAL, GMC0_GMC_DQ_20_PAD_SEL, GMC0_GMC_DQ_20_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_21_IOF_IVAL, GMC0_GMC_DQ_21_PAD_SEL, GMC0_GMC_DQ_21_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_21_IOF_OVAL, GMC0_GMC_DQ_21_PAD_SEL, GMC0_GMC_DQ_21_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_22_IOF_IVAL, GMC0_GMC_DQ_22_PAD_SEL, GMC0_GMC_DQ_22_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_22_IOF_OVAL, GMC0_GMC_DQ_22_PAD_SEL, GMC0_GMC_DQ_22_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_23_IOF_IVAL, GMC0_GMC_DQ_23_PAD_SEL, GMC0_GMC_DQ_23_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_23_IOF_OVAL, GMC0_GMC_DQ_23_PAD_SEL, GMC0_GMC_DQ_23_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_24_IOF_IVAL, GMC0_GMC_DQ_24_PAD_SEL, GMC0_GMC_DQ_24_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_24_IOF_OVAL, GMC0_GMC_DQ_24_PAD_SEL, GMC0_GMC_DQ_24_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_25_IOF_IVAL, GMC0_GMC_DQ_25_PAD_SEL, GMC0_GMC_DQ_25_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_25_IOF_OVAL, GMC0_GMC_DQ_25_PAD_SEL, GMC0_GMC_DQ_25_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_26_IOF_IVAL, GMC0_GMC_DQ_26_PAD_SEL, GMC0_GMC_DQ_26_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_26_IOF_OVAL, GMC0_GMC_DQ_26_PAD_SEL, GMC0_GMC_DQ_26_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_27_IOF_IVAL, GMC0_GMC_DQ_27_PAD_SEL, GMC0_GMC_DQ_27_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_27_IOF_OVAL, GMC0_GMC_DQ_27_PAD_SEL, GMC0_GMC_DQ_27_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_28_IOF_IVAL, GMC0_GMC_DQ_28_PAD_SEL, GMC0_GMC_DQ_28_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_28_IOF_OVAL, GMC0_GMC_DQ_28_PAD_SEL, GMC0_GMC_DQ_28_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_29_IOF_IVAL, GMC0_GMC_DQ_29_PAD_SEL, GMC0_GMC_DQ_29_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_29_IOF_OVAL, GMC0_GMC_DQ_29_PAD_SEL, GMC0_GMC_DQ_29_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_30_IOF_IVAL, GMC0_GMC_DQ_30_PAD_SEL, GMC0_GMC_DQ_30_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_30_IOF_OVAL, GMC0_GMC_DQ_30_PAD_SEL, GMC0_GMC_DQ_30_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,GMC0_GMC_DQ_31_IOF_IVAL, GMC0_GMC_DQ_31_PAD_SEL, GMC0_GMC_DQ_31_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,GMC0_GMC_DQ_31_IOF_OVAL, GMC0_GMC_DQ_31_PAD_SEL, GMC0_GMC_DQ_31_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_0_PAD_SEL, GMC0_GMC_DQ_0_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_1_PAD_SEL, GMC0_GMC_DQ_1_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_2_PAD_SEL, GMC0_GMC_DQ_2_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_3_PAD_SEL, GMC0_GMC_DQ_3_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_4_PAD_SEL, GMC0_GMC_DQ_4_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_5_PAD_SEL, GMC0_GMC_DQ_5_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_6_PAD_SEL, GMC0_GMC_DQ_6_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_7_PAD_SEL, GMC0_GMC_DQ_7_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_8_PAD_SEL, GMC0_GMC_DQ_8_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_9_PAD_SEL, GMC0_GMC_DQ_9_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_10_PAD_SEL, GMC0_GMC_DQ_10_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_11_PAD_SEL, GMC0_GMC_DQ_11_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_12_PAD_SEL, GMC0_GMC_DQ_12_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_13_PAD_SEL, GMC0_GMC_DQ_13_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_14_PAD_SEL, GMC0_GMC_DQ_14_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_15_PAD_SEL, GMC0_GMC_DQ_15_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_16_PAD_SEL, GMC0_GMC_DQ_16_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_17_PAD_SEL, GMC0_GMC_DQ_17_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_18_PAD_SEL, GMC0_GMC_DQ_18_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_19_PAD_SEL, GMC0_GMC_DQ_19_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_20_PAD_SEL, GMC0_GMC_DQ_20_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_21_PAD_SEL, GMC0_GMC_DQ_21_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_22_PAD_SEL, GMC0_GMC_DQ_22_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_23_PAD_SEL, GMC0_GMC_DQ_23_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_24_PAD_SEL, GMC0_GMC_DQ_24_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_25_PAD_SEL, GMC0_GMC_DQ_25_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_26_PAD_SEL, GMC0_GMC_DQ_26_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_27_PAD_SEL, GMC0_GMC_DQ_27_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_28_PAD_SEL, GMC0_GMC_DQ_28_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_29_PAD_SEL, GMC0_GMC_DQ_29_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_30_PAD_SEL, GMC0_GMC_DQ_30_HS_SEL ,0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, GMC0_GMC_DQ_31_PAD_SEL, GMC0_GMC_DQ_31_HS_SEL ,0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced9_init_v5(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_OVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced9_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_IVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_OVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced9_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER9_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER9_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER9_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER9_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH1_IOF_OVAL,ADVANCED_TIMER9_TIM_CH1_PAD_SEL,ADVANCED_TIMER9_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH2_IOF_OVAL,ADVANCED_TIMER9_TIM_CH2_PAD_SEL,ADVANCED_TIMER9_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH3_IOF_OVAL,ADVANCED_TIMER9_TIM_CH3_PAD_SEL,ADVANCED_TIMER9_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER9_TIM_CH4_IOF_OVAL,ADVANCED_TIMER9_TIM_CH4_PAD_SEL,ADVANCED_TIMER9_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced10_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_IVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_OVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced10_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER10_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER10_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_IVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH4_IOF_OVAL,ADVANCED_TIMER10_TIM_CH4_PAD_SEL,ADVANCED_TIMER10_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced12_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER12_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER12_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER12_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER12_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_OVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_OVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced4_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_IVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_IVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_IVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER4_TIM_CH1N_PAD_SEL,ADVANCED_TIMER4_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2N_PAD_SEL,ADVANCED_TIMER4_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3N_PAD_SEL,ADVANCED_TIMER4_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_OVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART10, USART9
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart10_usart9_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_TX_IOF_IVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_TX_IOF_OVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_TX_IOF_IVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART10_TX_IOF_OVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced15_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER15_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER15_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH1_IOF_OVAL,ADVANCED_TIMER15_TIM_CH1_PAD_SEL,ADVANCED_TIMER15_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH2_IOF_OVAL,ADVANCED_TIMER15_TIM_CH2_PAD_SEL,ADVANCED_TIMER15_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH3_IOF_OVAL,ADVANCED_TIMER15_TIM_CH3_PAD_SEL,ADVANCED_TIMER15_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER15_TIM_CH4_IOF_OVAL,ADVANCED_TIMER15_TIM_CH4_PAD_SEL,ADVANCED_TIMER15_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced10_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_IVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_IVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_IVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER10_TIM_CH1N_PAD_SEL,ADVANCED_TIMER10_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2N_PAD_SEL,ADVANCED_TIMER10_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3N_PAD_SEL,ADVANCED_TIMER10_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH1_IOF_OVAL,ADVANCED_TIMER10_TIM_CH1_PAD_SEL,ADVANCED_TIMER10_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH2_IOF_OVAL,ADVANCED_TIMER10_TIM_CH2_PAD_SEL,ADVANCED_TIMER10_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER10_TIM_CH3_IOF_OVAL,ADVANCED_TIMER10_TIM_CH3_PAD_SEL,ADVANCED_TIMER10_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_lgpio0_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_IVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_IVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_IVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1N_PAD_SEL,ADVANCED_TIMER0_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2N_PAD_SEL,ADVANCED_TIMER0_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3N_PAD_SEL,ADVANCED_TIMER0_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced2_init_v5(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_OVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_OVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART1
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart1_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_TX_IOF_OVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_RX_IOF_IVAL,USART1_RX_PAD_SEL,USART1_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: LGPIO0
+ * \note   Auto-generated, used by 24 test case(s)
+ */
+void board_lgpio0_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL,LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_OVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL,LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced2_lgpio0_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_IVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_IVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_IVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER2_TIM_CH1N_PAD_SEL,ADVANCED_TIMER2_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2N_PAD_SEL,ADVANCED_TIMER2_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3N_PAD_SEL,ADVANCED_TIMER2_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_OVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced5_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER5_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER5_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER5_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER5_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH1_IOF_OVAL,ADVANCED_TIMER5_TIM_CH1_PAD_SEL,ADVANCED_TIMER5_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH2_IOF_OVAL,ADVANCED_TIMER5_TIM_CH2_PAD_SEL,ADVANCED_TIMER5_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH3_IOF_OVAL,ADVANCED_TIMER5_TIM_CH3_PAD_SEL,ADVANCED_TIMER5_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER5_TIM_CH4_IOF_OVAL,ADVANCED_TIMER5_TIM_CH4_PAD_SEL,ADVANCED_TIMER5_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART1, USART2
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_usart1_usart2_init_v4(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART1_TX_IOF_OVAL,USART1_TX_PAD_SEL,USART1_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART1_RX_IOF_IVAL,USART1_RX_PAD_SEL,USART1_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART2_TX_IOF_OVAL,USART2_TX_PAD_SEL,USART2_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART2_RX_IOF_IVAL,USART2_RX_PAD_SEL,USART2_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced4_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_IVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_OVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_OVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH4_IOF_OVAL,ADVANCED_TIMER4_TIM_CH4_PAD_SEL,ADVANCED_TIMER4_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART5, USART6
+ * \note   Auto-generated, used by 120 test case(s)
+ */
+void board_usart5_usart6_init_v4(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART5_TX_IOF_OVAL,USART5_TX_PAD_SEL,USART5_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART5_RX_IOF_IVAL,USART5_RX_PAD_SEL,USART5_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART6_TX_IOF_OVAL,USART6_TX_PAD_SEL,USART6_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART6_RX_IOF_IVAL,USART6_RX_PAD_SEL,USART6_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced14_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH1_IOF_IVAL,ADVANCED_TIMER14_TIM_CH1_PAD_SEL,ADVANCED_TIMER14_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH2_IOF_IVAL,ADVANCED_TIMER14_TIM_CH2_PAD_SEL,ADVANCED_TIMER14_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH3_IOF_OVAL,ADVANCED_TIMER14_TIM_CH3_PAD_SEL,ADVANCED_TIMER14_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER14_TIM_CH4_IOF_OVAL,ADVANCED_TIMER14_TIM_CH4_PAD_SEL,ADVANCED_TIMER14_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART11, USART12
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart11_usart12_init_v3(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_TX_IOF_IVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_TX_IOF_OVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_TX_IOF_IVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART12_TX_IOF_OVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced12_init_v7(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH1_IOF_OVAL,ADVANCED_TIMER12_TIM_CH1_PAD_SEL,ADVANCED_TIMER12_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH2_IOF_OVAL,ADVANCED_TIMER12_TIM_CH2_PAD_SEL,ADVANCED_TIMER12_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH3_IOF_OVAL,ADVANCED_TIMER12_TIM_CH3_PAD_SEL,ADVANCED_TIMER12_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER12_TIM_CH4_IOF_OVAL,ADVANCED_TIMER12_TIM_CH4_PAD_SEL,ADVANCED_TIMER12_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART11, USART12
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart11_usart12_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_TX_IOF_IVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART11_RX_IOF_IVAL,USART11_RX_PAD_SEL,USART11_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART11_TX_IOF_OVAL,USART11_TX_PAD_SEL,USART11_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_TX_IOF_IVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART12_RX_IOF_IVAL,USART12_RX_PAD_SEL,USART12_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART12_TX_IOF_OVAL,USART12_TX_PAD_SEL,USART12_TX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI
+ * \note   Auto-generated, used by 80 test case(s)
+ */
+void board_qspi_init_v2(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP2_SCK_IOF_OVAL, QSPI_XIP2_SCK_PAD_SEL, QSPI_XIP2_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP2_CS_0_IOF_OVAL, QSPI_XIP2_CS_0_PAD_SEL, QSPI_XIP2_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP2_DQ_0_IOF_IVAL, QSPI_XIP2_DQ_0_PAD_SEL, QSPI_XIP2_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP2_DQ_0_IOF_OVAL, QSPI_XIP2_DQ_0_PAD_SEL, QSPI_XIP2_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP2_DQ_1_IOF_IVAL, QSPI_XIP2_DQ_1_PAD_SEL, QSPI_XIP2_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP2_DQ_1_IOF_OVAL, QSPI_XIP2_DQ_1_PAD_SEL, QSPI_XIP2_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP2_DQ_2_IOF_IVAL, QSPI_XIP2_DQ_2_PAD_SEL, QSPI_XIP2_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP2_DQ_2_IOF_OVAL, QSPI_XIP2_DQ_2_PAD_SEL, QSPI_XIP2_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP2_DQ_3_IOF_IVAL, QSPI_XIP2_DQ_3_PAD_SEL, QSPI_XIP2_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP2_DQ_3_IOF_OVAL, QSPI_XIP2_DQ_3_PAD_SEL, QSPI_XIP2_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced1_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_BKIN_0_IOF_IVAL,ADVANCED_TIMER1_TIM_BKIN_0_PAD_SEL,ADVANCED_TIMER1_TIM_BKIN_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_BKIN2_0_IOF_IVAL,ADVANCED_TIMER1_TIM_BKIN2_0_PAD_SEL,ADVANCED_TIMER1_TIM_BKIN2_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_OVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_OVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: MDIOS0, XEC
+ * \note   Auto-generated, used by 24 test case(s)
+ */
+void board_mdios0_xec_init(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXC_IOF_IVAL, XEC_GEN20_GMII_RXC_PAD_SEL, XEC_GEN20_GMII_RXC_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXD_BIT0_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT0_PAD_SEL, XEC_GEN20_GMII_RXD_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXD_BIT1_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT1_PAD_SEL, XEC_GEN20_GMII_RXD_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXD_BIT2_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT2_PAD_SEL, XEC_GEN20_GMII_RXD_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXD_BIT3_IOF_IVAL, XEC_GEN20_GMII_RXD_BIT3_PAD_SEL, XEC_GEN20_GMII_RXD_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXDV_IOF_IVAL, XEC_GEN20_GMII_RXDV_PAD_SEL, XEC_GEN20_GMII_RXDV_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXER_IOF_IVAL, XEC_GEN20_GMII_RXER_PAD_SEL, XEC_GEN20_GMII_RXER_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_GMII_RXC_IOF_IVAL, XEC_GEN20_GMII_RXC_PAD_SEL, XEC_GEN20_GMII_RXC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_XMII_TXC_IOF_OVAL, XEC_GEN20_XMII_TXC_PAD_SEL, XEC_GEN20_XMII_TXC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXD_BIT0_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT0_PAD_SEL, XEC_GEN20_GMII_TXD_BIT0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXD_BIT1_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT1_PAD_SEL, XEC_GEN20_GMII_TXD_BIT1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXD_BIT2_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT2_PAD_SEL, XEC_GEN20_GMII_TXD_BIT2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXD_BIT3_IOF_OVAL, XEC_GEN20_GMII_TXD_BIT3_PAD_SEL, XEC_GEN20_GMII_TXD_BIT3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_CRS_IOF_OVAL, XEC_GEN20_GMII_CRS_PAD_SEL, XEC_GEN20_GMII_CRS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_COL_IOF_OVAL, XEC_GEN20_GMII_COL_PAD_SEL, XEC_GEN20_GMII_COL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXEN_IOF_OVAL, XEC_GEN20_GMII_TXEN_PAD_SEL, XEC_GEN20_GMII_TXEN_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXER_IOF_OVAL, XEC_GEN20_GMII_TXER_PAD_SEL, XEC_GEN20_GMII_TXER_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_GMII_TXEN_IOF_OVAL, XEC_GEN20_GMII_TXEN_PAD_SEL, XEC_GEN20_GMII_TXEN_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_MDIO_IOF_IVAL, XEC_GEN20_MDIO_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, XEC_GEN20_MDC_IOF_IVAL, XEC_GEN20_MDC_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_MDIO_IOF_OVAL, XEC_GEN20_MDIO_PAD_SEL, XEC_GEN20_MDIO_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, XEC_GEN20_MDC_IOF_OVAL, XEC_GEN20_MDC_PAD_SEL, XEC_GEN20_MDC_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,MDIOS0_MDIOS_IOF_IVAL, MDIOS0_MDIOS_PAD_SEL, MDIOS0_MDIOS_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,MDIOS0_MDC_IOF_IVAL, MDIOS0_MDC_PAD_SEL, MDIOS0_MDC_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,MDIOS0_MDIOS_IOF_OVAL, MDIOS0_MDIOS_PAD_SEL, MDIOS0_MDIOS_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,MDIOS0_MDC_IOF_OVAL, MDIOS0_MDC_PAD_SEL, MDIOS0_MDC_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI6, USART3
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_qspi6_usart3_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_SCLK_IOF_OVAL,USART3_SCLK_PAD_SEL,USART3_SCLK_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART3_TX_IOF_OVAL,USART3_TX_PAD_SEL,USART3_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART3_RX_IOF_IVAL,USART3_RX_PAD_SEL,USART3_RX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_SCK_IOF_IVAL, QSPI6_SCK_PAD_SEL, QSPI6_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI6_DQ_0_IOF_IVAL,QSPI6_DQ_0_PAD_SEL, QSPI6_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI6_DQ_1_IOF_OVAL,QSPI6_DQ_1_PAD_SEL, QSPI6_DQ_1_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced13_init_v6(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER13_TIM_CH1N_PAD_SEL,ADVANCED_TIMER13_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_IVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_IVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced2_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_IVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_OVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 88 test case(s)
+ */
+void board_advanced8_init_v7(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH1_IOF_OVAL,ADVANCED_TIMER8_TIM_CH1_PAD_SEL,ADVANCED_TIMER8_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH2_IOF_OVAL,ADVANCED_TIMER8_TIM_CH2_PAD_SEL,ADVANCED_TIMER8_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH3_IOF_OVAL,ADVANCED_TIMER8_TIM_CH3_PAD_SEL,ADVANCED_TIMER8_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER8_TIM_CH4_IOF_OVAL,ADVANCED_TIMER8_TIM_CH4_PAD_SEL,ADVANCED_TIMER8_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: QSPI
+ * \note   Auto-generated, used by 80 test case(s)
+ */
+void board_qspi_init_v3(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP0_SCK_IOF_OVAL, QSPI_XIP0_SCK_PAD_SEL, QSPI_XIP0_SCK_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP0_CS_0_IOF_OVAL, QSPI_XIP0_CS_0_PAD_SEL, QSPI_XIP0_CS_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP0_DQ_0_IOF_IVAL, QSPI_XIP0_DQ_0_PAD_SEL, QSPI_XIP0_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP0_DQ_0_IOF_OVAL, QSPI_XIP0_DQ_0_PAD_SEL, QSPI_XIP0_DQ_0_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP0_DQ_1_IOF_IVAL, QSPI_XIP0_DQ_1_PAD_SEL, QSPI_XIP0_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP0_DQ_1_IOF_OVAL, QSPI_XIP0_DQ_1_PAD_SEL, QSPI_XIP0_DQ_1_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP0_DQ_2_IOF_IVAL, QSPI_XIP0_DQ_2_PAD_SEL, QSPI_XIP0_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP0_DQ_2_IOF_OVAL, QSPI_XIP0_DQ_2_PAD_SEL, QSPI_XIP0_DQ_2_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, QSPI_XIP0_DQ_3_IOF_IVAL, QSPI_XIP0_DQ_3_PAD_SEL, QSPI_XIP0_DQ_3_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, QSPI_XIP0_DQ_3_IOF_OVAL, QSPI_XIP0_DQ_3_PAD_SEL, QSPI_XIP0_DQ_3_HS_SEL, 0, 0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced2_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER2_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER2_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH1_IOF_OVAL,ADVANCED_TIMER2_TIM_CH1_PAD_SEL,ADVANCED_TIMER2_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH2_IOF_OVAL,ADVANCED_TIMER2_TIM_CH2_PAD_SEL,ADVANCED_TIMER2_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH3_IOF_OVAL,ADVANCED_TIMER2_TIM_CH3_PAD_SEL,ADVANCED_TIMER2_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER2_TIM_CH4_IOF_OVAL,ADVANCED_TIMER2_TIM_CH4_PAD_SEL,ADVANCED_TIMER2_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced13_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH1_IOF_IVAL,ADVANCED_TIMER13_TIM_CH1_PAD_SEL,ADVANCED_TIMER13_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH2_IOF_OVAL,ADVANCED_TIMER13_TIM_CH2_PAD_SEL,ADVANCED_TIMER13_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH3_IOF_OVAL,ADVANCED_TIMER13_TIM_CH3_PAD_SEL,ADVANCED_TIMER13_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER13_TIM_CH4_IOF_OVAL,ADVANCED_TIMER13_TIM_CH4_PAD_SEL,ADVANCED_TIMER13_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 16 test case(s)
+ */
+void board_advanced1_init_v6(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER1_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER1_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH1_IOF_OVAL,ADVANCED_TIMER1_TIM_CH1_PAD_SEL,ADVANCED_TIMER1_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH2_IOF_OVAL,ADVANCED_TIMER1_TIM_CH2_PAD_SEL,ADVANCED_TIMER1_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH3_IOF_OVAL,ADVANCED_TIMER1_TIM_CH3_PAD_SEL,ADVANCED_TIMER1_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER1_TIM_CH4_IOF_OVAL,ADVANCED_TIMER1_TIM_CH4_PAD_SEL,ADVANCED_TIMER1_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART10
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart10_init(void)
+{
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART10_TX_IOF_OVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_RX_IOF_IVAL,USART10_RX_PAD_SEL,USART10_RX_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced6_init_v7(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_ETR_0_IOF_IVAL,ADVANCED_TIMER6_TIM_ETR_0_PAD_SEL,ADVANCED_TIMER6_TIM_ETR_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH1_IOF_IVAL,ADVANCED_TIMER6_TIM_CH1_PAD_SEL,ADVANCED_TIMER6_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH2_IOF_OVAL,ADVANCED_TIMER6_TIM_CH2_PAD_SEL,ADVANCED_TIMER6_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH3_IOF_OVAL,ADVANCED_TIMER6_TIM_CH3_PAD_SEL,ADVANCED_TIMER6_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER6_TIM_CH4_IOF_OVAL,ADVANCED_TIMER6_TIM_CH4_PAD_SEL,ADVANCED_TIMER6_TIM_CH4_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: ADVANCED, LGPIO0
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_advanced0_lgpio0_init_v5(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_0_IOF_IVAL,LGPIO0_IO_PORT_PINS_0_PAD_SEL, LGPIO0_IO_PORT_PINS_0_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_1_IOF_IVAL,LGPIO0_IO_PORT_PINS_1_PAD_SEL, LGPIO0_IO_PORT_PINS_1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,LGPIO0_IO_PORT_PINS_2_IOF_IVAL,LGPIO0_IO_PORT_PINS_2_PAD_SEL, LGPIO0_IO_PORT_PINS_2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH1_IOF_IVAL,ADVANCED_TIMER4_TIM_CH1_PAD_SEL,ADVANCED_TIMER4_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH2_IOF_IVAL,ADVANCED_TIMER4_TIM_CH2_PAD_SEL,ADVANCED_TIMER4_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,ADVANCED_TIMER4_TIM_CH3_IOF_IVAL,ADVANCED_TIMER4_TIM_CH3_PAD_SEL,ADVANCED_TIMER4_TIM_CH3_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1N_PAD_SEL,ADVANCED_TIMER0_TIM_CH1N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2N_PAD_SEL,ADVANCED_TIMER0_TIM_CH2N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3N_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3N_PAD_SEL,ADVANCED_TIMER0_TIM_CH3N_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH1_IOF_OVAL,ADVANCED_TIMER0_TIM_CH1_PAD_SEL,ADVANCED_TIMER0_TIM_CH1_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH2_IOF_OVAL,ADVANCED_TIMER0_TIM_CH2_PAD_SEL,ADVANCED_TIMER0_TIM_CH2_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,ADVANCED_TIMER0_TIM_CH3_IOF_OVAL,ADVANCED_TIMER0_TIM_CH3_PAD_SEL,ADVANCED_TIMER0_TIM_CH3_HS_SEL,0,0);
+}
+
+/**
+ * \brief  IOMUX init for: USART10, USART9
+ * \note   Auto-generated, used by 8 test case(s)
+ */
+void board_usart10_usart9_init_v4(void)
+{
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_TX_IOF_IVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART9_RX_IOF_IVAL,USART9_RX_PAD_SEL,USART9_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART9_TX_IOF_OVAL,USART9_TX_PAD_SEL,USART9_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_TX_IOF_IVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE,USART10_RX_IOF_IVAL,USART10_RX_PAD_SEL,USART10_RX_HS_SEL,0,0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE,USART10_TX_IOF_OVAL,USART10_TX_PAD_SEL,USART10_TX_HS_SEL,0,0);
+}
+
+/* ===== End of Board IOMUX Init Functions ===== */

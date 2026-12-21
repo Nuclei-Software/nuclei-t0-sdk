@@ -1,0 +1,47 @@
+## Package Base Information
+name: app-t0_sdk_tflm_mnist_lstm_int16
+owner: nuclei
+description: tflite-micro mnist_lstm_int16 example for Nuclei T0 SDK
+category: tflm application
+type: app
+version: 0.6.0
+keywords:
+  - tflite-micro
+  - ai
+  - mnist
+  - lstm
+  - int16
+license: Apache-2.0
+homepage: https://github.com/Nuclei-Software/npk-tflm
+
+dependencies:
+  - name: sdk-t0_sdk
+  - name: mwp-t0_sdk_tflm
+
+## Package Configurations
+configuration:
+  app_commonflags:
+    value: -O3 -DREBUILD_TFLM=0 -DUSE_NACC_ALT=1
+    type: text
+    description: Application Compile Flags
+
+## Set Configuration for other packages
+setconfig:
+  - config: download_mode
+    value: ddr
+
+## Source Code Management
+codemanage:
+  copyfiles:
+    - path:  ["*.cc", "*.h"]
+  incdirs:
+    - path: ["./"]
+  # required latest Nuclei Studio NPK to support excludefiles
+  excludefiles:
+    - path: []
+
+## Build Configuration
+buildconfig:
+  - type: common
+    common_flags: # flags need to be combined together across all packages
+      - flags: ${app_commonflags}

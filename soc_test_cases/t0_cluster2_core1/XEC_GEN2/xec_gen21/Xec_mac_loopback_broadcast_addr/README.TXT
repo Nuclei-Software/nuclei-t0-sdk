@@ -1,0 +1,14 @@
+/*!
+    \file  README.TXT
+    \brief description of the XEC Send and receive in mac loopback mode
+    \version 2022-09-29, V1.0.0
+*/
+
+Function description:
+    This demo shows the function of Broadcast address filter, send 3 packets including Broadcast address, unicast address and multicast address,
+only the packet with Broadcast address can successfully received and forwarded to the host memory, the packet with unicast address is confirmed
+to the packet with error destination address, the packet with multicast address is received but not forwarded to the host memory.
+
+Test result:
+    At the end of the transfer, only the packet with Broadcast address can successfully received and forwarded to the host memory,
+if it is, print pass ,if not print fail.

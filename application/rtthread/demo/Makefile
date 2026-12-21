@@ -1,0 +1,15 @@
+TARGET = rtthread_demo
+RTOS = RTThread
+
+NUCLEI_SDK_ROOT = ../../..
+
+# REQUIRE: ECLIC, SYSTIMER
+XLCFG_SYSTIMER :=
+XLCFG_ECLIC :=
+
+COMMON_FLAGS = -O3
+
+SRCDIRS = .
+INCDIRS = .
+
+include $(NUCLEI_SDK_ROOT)/Build/Makefile.base

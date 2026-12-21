@@ -1,0 +1,71 @@
+## Package Base Information
+name: mwp-t0_sdk_tflm
+owner: nuclei
+description: tflite-micro component for Nuclei T0 SDK
+type: mwp
+version: 0.6.0
+keywords:
+  - tflite-micro
+  - ai
+license: Apache-2.0
+homepage: https://github.com/Nuclei-Software/npk-tflm
+
+dependencies:
+  - name: sdk-t0_sdk
+    version:
+
+packinfo:
+  name: tflite-micro for Nuclei T0 SDK
+  doc:
+    website: https://github.com/Nuclei-Software/npk-tflm
+    usermanual:
+
+setconfig:
+  - config: nmsislibsel
+    value: nmsis_nn
+  - config: stdclib
+    value: newlib_small
+
+## Source Code Management
+codemanage:
+  installdir: tflm
+  copyfiles:
+    - path: ["tensorflow/", "third_party/", "signal/", "libnacc/"]
+  incdirs:
+    - path: ["./", "third_party/flatbuffers/include", "third_party/kissfft"]
+    - path: ["third_party/gemmlowp", "third_party/ruy"]
+    - path: ["libnacc/"]
+  # required latest Nuclei Studio NPK to support excludefiles
+  excludefiles:
+    - path: []
+
+## Build Configuration
+buildconfig:
+  - type: gcc
+    description: Nuclei GNU Toolchain
+    cross_prefix: riscv64-unknown-elf- # optional
+    common_flags: # flags need to be combined together across all packages
+      - flags: >-
+          -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections
+          -fmessage-length=0 -Wno-unused-function
+    ldflags:
+      - flags: -lm
+      - flags: -lstdc++
+    cflags:
+    asmflags:
+    cxxflags:
+      - flags: -std=c++17
+      - flags: -fno-rtti
+      - flags: -fno-threadsafe-statics
+      - flags: -Wnon-virtual-dtor
+      - flags: -fpermissive
+      - flags: -fno-use-cxa-atexit
+
+    common_defines:
+      - defines: NMSIS_NN
+      - defines: TF_LITE_USE_GLOBAL_MIN
+      - defines: TF_LITE_USE_GLOBAL_MAX
+      - defines: TFLM_REMOVE_VIRTUAL_DELETE
+      - defines: TF_LITE_DISABLE_X86_NEON
+      - defines: FLATBUFFERS_LOCALE_INDEPENDENT=0
+      - defines: FLATBUFFERS_PREFER_PRINTF=1

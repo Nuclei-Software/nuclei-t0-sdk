@@ -1,0 +1,249 @@
+# T0 Software Development Kit
+
+**T0 Software Development Kit(t0-sdk)** is developed for developing and evaluating software on the T0 series chip.
+
+This SDK is built based on the **NMSIS** framework. Users can access all the APIs provided by **NMSIS**, and also the on-chip peripheral access APIs provided by t0-sdk, such as GPIO, UART, SPI and I2C etc.
+
+Four RTOSes are integrated in t0-sdk: **FreeRTOS**, **UCOSII**, **RT-Thread** and **ThreadX**, which can be found in the *OS* folder.
+
+## Requirements
+
+* Ubuntu Linux >= 16.04 LTS or Windows >= 7
+  - **Linux**: GNU Make >= 3.82
+  - **Windows**: [Windows Build Tools](https://nucleisys.com/download.php)
+* [Nuclei Studio >= 2023.10](https://nucleisys.com/download.php)
+  - Nuclei Studio can import the t0-sdk NPK package to provide IDE project wizard create/build/debug.
+  - Nuclei Studio also contains a matched release of Nuclei RISC-V Toolchain / QEMU / OpenOCD, so downloading the IDE is enough.
+* Nuclei RISC-V Toolchain >= 2026.10 (toolchain prefix `riscv64-unknown-elf-`)
+
+## Supported SoCs and Boards
+
+t0-sdk ships five T0 SoC variants, all of them share a single evaluation board `t0_eval`:
+
+| SoC directory         | Core    | ARCH          | ABI     | Note                              |
+| --------------------- | ------- | ------------- | ------- | --------------------------------- |
+| `SoC/t0_core0`        | n300fd  | rv32imafd     | ilp32d  | 32-bit control core (default SoC) |
+| `SoC/t0_cluster1_core0` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, no Vector                 |
+| `SoC/t0_cluster1_core1` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, no Vector                 |
+| `SoC/t0_cluster2_core0` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, with RISC-V Vector, SMP=2 |
+| `SoC/t0_cluster2_core1` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, with RISC-V Vector, SMP=2 |
+
+The board package is placed in `SoC/<variant>/Board/t0_eval/`.
+
+## Directory Structure
+
+~~~console
+$NUCLEI_SDK_ROOT
+├── application
+│   ├── baremetal          (helloworld, empty, cpuinfo, demo_*, lowpower, smphello, benchmark)
+│   ├── freertos           (demo, smpdemo)
+│   ├── rtthread           (demo, msh)
+│   ├── threadx            (demo, smpdemo)
+│   └── ucosii             (demo)
+├── Build
+│   ├── gmsl
+│   ├── toolchain
+│   ├── Makefile.base
+│   ├── Makefile.components
+│   ├── Makefile.conf
+│   ├── Makefile.core
+│   ├── Makefile.files
+│   ├── Makefile.global
+│   ├── Makefile.misc
+│   ├── Makefile.rtos
+│   ├── Makefile.rules
+│   ├── Makefile.soc
+│   └── Makefile.toolchain
+├── Components
+│   ├── CHERRYUSB
+│   ├── CJSON
+│   ├── EEPROM
+│   ├── FATFS
+│   ├── LwIP
+│   ├── NOR_FLASH
+│   ├── PSRAM
+│   ├── SDMMC
+│   ├── SPI_SDCard
+│   └── tflm
+├── doc
+│   ├── _ext
+│   ├── source
+│   ├── Makefile
+│   └── requirements.txt
+├── NMSIS
+│   ├── Core
+│   ├── DSP
+│   ├── NN
+│   └── Library
+├── OS
+│   ├── FreeRTOS
+│   ├── RTThread
+│   ├── ThreadX
+│   └── UCOSII
+├── SoC
+│   ├── t0_cluster1_core0
+│   ├── t0_cluster1_core1
+│   ├── t0_cluster2_core0
+│   ├── t0_cluster2_core1
+│   └── t0_core0
+├── test
+│   ├── core
+│   └── threadx
+├── tools
+│   └── scripts
+├── LICENSE
+├── Makefile
+├── NMSIS_VERSION
+├── npk.yml
+├── README.md
+├── setup.bat
+├── setup.ps1
+├── setup.sh
+└── soc_test_cases
+~~~
+
+* **application**
+
+  Application softwares for t0-sdk. Divided into 5 parts:
+  - **baremetal**: applications without any OS, in *application/baremetal/* (helloworld, empty, cpuinfo, demo_*, lowpower, smphello and benchmark/).
+  - **freertos**: applications using FreeRTOS, in *application/freertos/* (demo, smpdemo).
+  - **rtthread**: applications using RT-Thread, in *application/rtthread/* (demo, msh).
+  - **threadx**: applications using ThreadX, in *application/threadx/* (demo, smpdemo).
+  - **ucosii**: applications using UCOSII, in *application/ucosii/* (demo).
+
+* **Build**
+
+  Core part of the build system based on Makefile.
+
+* **Components**
+
+  Reusable component libraries: **CHERRYUSB**, **CJSON**, **EEPROM**, **FATFS**, **LwIP**, **NOR_FLASH**, **PSRAM**, **SDMMC**, **SPI_SDCard** and **tflm**.
+
+* **doc**
+
+  Sphinx API reference source and build scripts. Run `make html` in *doc/* to build the driver API HTML pages, or `make api_pdf` to generate the API PDF.
+
+* **NMSIS**
+
+  NMSIS header files used across t0-sdk. Check *[NMSIS_VERSION](NMSIS_VERSION)* for the current NMSIS version.
+
+* **OS**
+
+  Four RTOS packages: **FreeRTOS**, **RTThread**, **ThreadX** and **UCOSII**.
+
+* **SoC**
+
+  Supported SoCs. The directory name for SoC and its boards is always lower case. In each SoC's include directory, *nuclei_sdk_soc.h* must be provided and include the SoC header file, for example, *SoC/t0_core0/Common/Include/nuclei_sdk_soc.h*. In each SoC board's include directory, *nuclei_sdk_hal.h* must be provided and include the board header file, for example, *SoC/t0_core0/Board/t0_eval/Include/nuclei_sdk_hal.h*.
+
+* **test**
+
+  Test code (core tests, threadx tests).
+
+* **tools**
+
+  Helper scripts.
+
+* **LICENSE**
+
+  t0-sdk license file.
+
+* **NMSIS_VERSION**
+
+  Current NMSIS version.
+
+* **Makefile**
+
+  External Makefile to build / run / debug an application without cd-ing into the application directory, e.g. *application/baremetal/helloworld/*.
+
+* **setup.sh** / **setup.bat**
+
+  Environment setup scripts. You need to create your own `setup_config.sh` / `setup_config.bat`.
+
+## How to use
+
+Please refer to the SDK documentation in the `doc/` folder or the online quickstart guide:
+
+* [T0 SDK Quickstart](https://doc.corp.nucleisys.com/ecochip_t0/zh_CN/html/sdk/quickstart/index.html)
+
+## Toolchain layout
+
+In **$NUCLEI_TOOL_ROOT** (Linux):
+
+~~~
+${NUCLEI_TOOL_ROOT}
+├── gcc
+│   ├── bin
+│   ├── include
+│   ├── lib
+│   ├── libexec
+│   ├── riscv64-unknown-elf
+│   └── share
+├── openocd
+    ├── bin
+    ├── contrib
+    ├── distro-info
+    ├── OpenULINK
+    ├── scripts
+    └── share
+
+~~~
+
+In **%NUCLEI_TOOL_ROOT%** (Windows):
+
+~~~
+%NUCLEI_TOOL_ROOT%
+├── build-tools
+│   ├── bin
+│   ├── gnu-mcu-eclipse
+│   └── licenses
+├── gcc
+│   ├── bin
+│   ├── include
+│   ├── lib
+│   ├── libexec
+│   ├── riscv64-unknown-elf
+│   └── share
+├── openocd
+    ├── bin
+    ├── contrib
+    ├── distro-info
+    ├── OpenULINK
+    ├── scripts
+    └── share
+
+~~~
+
+## Notes
+
+* t0-sdk only supports Nuclei RISC-V Toolchain >= 2026.10. The toolchain prefix is `riscv64-unknown-elf-`.
+* When you change **SOC**, **CORE** or **DOWNLOAD**, run `make clean` first.
+* To pass extra compiler flags, set **COMMON_FLAGS** (all c/asm/cpp), **CFLAGS** (c only), **ASMFLAGS** (asm only) or **CXXFLAGS** (cpp only) in the application Makefile.
+* To pass extra linker flags, use **LDFLAGS**; to add library directories, use **LIBDIRS**.
+* Pass `V=1` to show verbose compiling info. Sample output:
+  ~~~console
+  $ make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm V=1 all
+  Current Configuration: TOOLCHAIN=nuclei_gnu RISCV_ARCH=rv32imafdc RISCV_ABI=ilp32d RISCV_TUNE=nuclei-300-series RISCV_CMODEL=medlow SOC=t0_core0 BOARD=t0_eval CORE=n300fd ARCH_EXT= DOWNLOAD=ilm STDCLIB=newlib_nano SMP= BOOT_HARTID=0
+  ~~~
+* The preprovided applications and their Makefiles are the best startup examples for how to use t0-sdk.
+
+## Documentation
+
+API reference documentation is generated from the driver Doxygen comments in the *doc/* folder.
+
+Build the API HTML pages with:
+
+~~~shell
+cd doc
+make html
+~~~
+
+Then open *doc/build/html/index.html* in a browser.
+
+Build the API PDF with:
+
+~~~shell
+cd doc
+make api_pdf
+~~~
+
+The PDF is written to *doc/build/t0-sdk_api_reference.pdf*.

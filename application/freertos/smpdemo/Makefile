@@ -1,0 +1,23 @@
+TARGET = freertos_smpdemo
+RTOS = FreeRTOS
+
+NUCLEI_SDK_ROOT = ../../..
+
+# REQUIRE: SMPCC, ECLIC, SYSTIMER, CCM
+XLCFG_SYSTIMER :=
+XLCFG_ECLIC :=
+XLCFG_SMPCC :=
+XLCFG_CCM :=
+
+SMP ?= 2
+
+CORE ?= nx900
+
+DOWNLOAD ?= sram
+
+STACKSZ ?= 2K
+
+SRCDIRS = .
+INCDIRS = .
+
+include $(NUCLEI_SDK_ROOT)/Build/Makefile.base

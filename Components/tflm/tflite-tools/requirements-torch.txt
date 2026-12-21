@@ -1,0 +1,42 @@
+# Dependencies for PyTorch -> TFLite conversion
+# (tflite_cli.py convert --framework pytorch).
+#
+# IMPORTANT: install this file in a DEDICATED virtual environment.
+# LiteRT Torch needs torch >= 2.1 and numpy 2.x (current releases also need
+# Python >= 3.10), which cannot be resolved together with the numpy<2 /
+# TensorFlow 2.13 pins of requirements.txt. The analysis/codegen tools keep
+# using that other environment; only the convert command runs here.
+#
+# Install (from the tflite-tools directory):
+#   python -m venv .venv-torch
+#   .venv-torch/bin/python -m pip install -r requirements-torch.txt       (Linux/macOS)
+#   .venv-torch\Scripts\python -m pip install -r requirements-torch.txt   (Windows)
+#
+# If your PyPI mirror does not carry a matching torch / litert-torch yet, add
+# -i https://pypi.org/simple/ to the install command above.
+
+# ---- Base dependencies (needed by every subcommand) ----
+# tflite_function imports the layer debugger when the package is imported, so
+# TensorFlow (and cv2) are needed even for a pure conversion run.
+numpy>=1.22
+flatbuffers>=2.0
+prettytable>=3.0
+pillow>=9.0
+opencv-python-headless>=4.6
+tensorflow>=2.16
+
+# ---- Optional feature dependencies ----
+# Only needed when the matching option is used (imported inside functions):
+#   analyze --plot      -> matplotlib
+matplotlib>=3.5
+scikit-learn>=1.0
+
+# ---- LiteRT Torch (PyTorch -> TFLite) ----
+# `litert-torch` is the current package (module litert_torch), `ai-edge-torch`
+# is the older one (module ai_edge_torch). The converter uses whichever is
+# installed; litert-torch needs Python >= 3.10.
+torch>=2.1
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+litert-torch>=0.5; python_version >= "3.10"
+ai-edge-torch>=0.2; python_version < "3.10"

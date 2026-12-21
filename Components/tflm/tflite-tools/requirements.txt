@@ -1,0 +1,39 @@
+# Runtime dependencies for tflite-tools (Python 3.8+).
+#
+# Install (run from the tflite-tools directory):
+#   python -m pip install --upgrade pip
+#   python -m pip install -r requirements.txt
+#
+# Note: tflite_function/__init__.py imports dump_layer_by_layer_data, so
+# tensorflow is required even when only analyze / fuse / codegen is used.
+
+# ---- Base dependencies (needed by every subcommand) ----
+numpy>=1.22,<2
+flatbuffers>=2.0
+prettytable>=3.0
+pillow>=9.0
+opencv-python-headless>=4.6
+
+# ---- TensorFlow ----
+# Python 3.8 can only use 2.13.x (newer releases ship no 3.8 wheels);
+# 3.9 and above may install newer versions. Both require numpy<2, as above.
+tensorflow==2.13.0; python_version < "3.9"
+tensorflow>=2.13; python_version >= "3.9"
+
+# ---- Optional feature dependencies ----
+# Only needed when the matching option is used (imported inside functions):
+#   analyze --plot      -> matplotlib
+matplotlib>=3.5
+scikit-learn>=1.0
+
+# Note: the upstream scripts under generator_code/gen_micro_mutable_op_resolver/
+# additionally need absl-py and mako, and expect a TensorFlow source-tree
+# layout, so ordinary users do not need them:
+#   absl-py
+#   mako
+
+# ---- Model conversion (convert subcommand) ----
+# Both converters need a newer stack than the pins above, so they are NOT
+# listed here. Install each one in its own virtual environment:
+#   ONNX    -> TFLite: python -m pip install -r requirements-onnx.txt
+#   PyTorch -> TFLite: python -m pip install -r requirements-torch.txt

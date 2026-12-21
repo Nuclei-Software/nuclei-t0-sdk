@@ -1,0 +1,176 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include "nuclei_sdk_soc.h"
+
+#define TWO_RANK_EN
+
+extern void ddr4_init(void);
+
+void main(void)
+{
+    ddr4_init();
+
+    /******************************************/
+    /************* ddr test start *************/
+    /******************************************/
+#ifndef INLN_ECC_EN
+#ifdef DDRC_BIST_EN // inln_ecc must be disabled when run bist
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_CTRL_OFFSET) =
+            XDC_ECC_SCRB_CTRL_SCRB_EN_VAL(0x0);
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_ADDR0_OFFSET) =
+            XDC_ECC_SCRB_ADDR0_SCRB_ADDR_START_0(DDR_ADDR_OFST/2);
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_ADDR1_OFFSET) =
+            XDC_ECC_SCRB_ADDR1_SCRB_ADDR_START_1_VAL(0x0);
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_ADDR2_OFFSET) =
+#ifndef CFG_SIMULATION
+#ifdef TWO_RANK_EN
+            XDC_ECC_SCRB_ADDR2_SCRB_ADDR_END_0((DDR4_RANK_ADDR_SIZE-0x1)*2/2);
+#else
+            XDC_ECC_SCRB_ADDR2_SCRB_ADDR_END_0((DDR4_RANK_ADDR_SIZE-0x1)*1/2);
+#endif
+#else
+            XDC_ECC_SCRB_ADDR2_SCRB_ADDR_END_0(16384);
+#endif
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_ADDR3_OFFSET) =
+            XDC_ECC_SCRB_ADDR3_SCRB_ADDR_END_1_VAL(0x0);
+#ifdef DDRC_BIST_PAT_0
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_WDATA0_OFFSET) =
+            XDC_ECC_SCRB_WDATA0_SCRB_WDATA_0(0x5aa55aa5);
+    DDR_DBG_INFO("xdc bist start, wdata pattern=0x%x\n", 0x5aa55aa5);
+#else
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_WDATA0_OFFSET) =
+            XDC_ECC_SCRB_WDATA0_SCRB_WDATA_0(0x00ff00ff);
+    DDR_DBG_INFO("xdc bist start, wdata pattern=0x%x\n", 0x00ff00ff);
+#endif
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_CTRL_OFFSET) =
+            XDC_ECC_SCRB_CTRL_SCRB_EN_VAL(0x0) |
+            XDC_ECC_SCRB_CTRL_BIST_EN_VAL(0x1) |
+            XDC_ECC_SCRB_CTRL_BIST_MODE(0x0) |
+            XDC_ECC_SCRB_CTRL_BIST_4BEAT_INV_VAL(0x1) |
+            XDC_ECC_SCRB_CTRL_BIST_BYTE_INV(0x0);
+    REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_CTRL_OFFSET) =
+            REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_CTRL_OFFSET) |
+            XDC_ECC_SCRB_CTRL_SCRB_EN_VAL(0x1) ;
+    while(1){
+        DDR_DLY_1MS(1000);
+        status = REG32(DDR_CTRL_BASE+XDC_ECC_SCRB_STATUS_OFFSET);
+        DDR_DBG_INFO("scrb_status=0x%x, scrb_done=%x, scrb_pdi=%x, bist_err=%x, exp_data=%x, err_data=%x\n",
+            status,
+            status & XDC_ECC_SCRB_STATUS_SCRB_DONE,
+            (status & XDC_ECC_SCRB_STATUS_SCRB_PDI) >> 1,
+            (status & XDC_ECC_SCRB_STATUS_BIST_ERR) >> 4,
+            REG32(DDR_CTRL_BASE+XDC_BIST_EXP_DATA_OFFSET),
+            REG32(DDR_CTRL_BASE+XDC_BIST_ERR_DATA_OFFSET)
+        );
+        if (status & XDC_ECC_SCRB_STATUS_BIST_ERR)
+        {
+            return;
+        }
+    };
+#endif
+#endif
+
+#if DDR_DBG_EN == 1
+    ErrStatus dma_test_status;
+#ifndef CFG_SIMULATION
+    uint32_t dma_init_check_ddr_repeat_num = 128; // 128*8192 byte = 1MB
+#ifdef INLN_ECC_EN
+#ifdef TWO_RANK_EN
+    uint32_t dma_ddr2ddr_repeat_num = 3072; // 3GB
+#else
+    uint32_t dma_ddr2ddr_repeat_num = 1536; // 1.5GB
+#endif
+#else
+#ifdef TWO_RANK_EN
+    uint32_t dma_ddr2ddr_repeat_num = 4096; // 4GB
+#else
+    uint32_t dma_ddr2ddr_repeat_num = 2048; // 2GB
+#endif
+#endif
+#else
+    uint32_t dma_init_check_ddr_repeat_num = 8;
+    uint32_t dma_ddr2ddr_repeat_num = 2;
+#endif
+
+    uint32_t test_cnt = 0;
+
+    uint64_t addr_ofst_0 = DDR_ADDR_OFST;
+#ifdef TWO_RANK_EN
+    uint64_t addr_ofst_1 = DDR_ADDR_OFST + DDR4_RANK_ADDR_SIZE;
+#else
+    uint64_t addr_ofst_1 = DDR_ADDR_OFST + DDR4_RANK_ADDR_SIZE/2;
+#endif
+
+#ifndef CFG_SIMULATION
+    while (1)
+#else
+    while (test_cnt < 1)
+#endif
+    {
+        DDR_DBG_INFO("test_cnt=%d\n", test_cnt);
+        dma_init_ddr(addr_ofst_0, 8192, dma_init_check_ddr_repeat_num); // dma trans byte number = 8192byte, init 1MB in total
+        dma_ddr2ddr(addr_ofst_0, addr_ofst_1, 8192*dma_init_check_ddr_repeat_num, dma_ddr2ddr_repeat_num); // trans 1MB each time
+        dma_test_status = dma_check_ddr(addr_ofst_1+8192*dma_init_check_ddr_repeat_num*(dma_ddr2ddr_repeat_num-1), 8192, dma_init_check_ddr_repeat_num, TRUE); // dma trans byte number = 8192byte, check 1MB in total
+
+        if (dma_test_status == ERROR)
+        {
+            DDR_DBG_INFO("abort test due to data error\n");
+            break;
+        }
+#ifdef INLN_ECC_EN
+        else if ((REG32(DDR_CTRL_BASE+XDC_ECC_STATUS_OFFSET) & (XDC_ECC_STATUS_UNCORR_ERR_INT | XDC_ECC_STATUS_CORR_ERR_INT)) != 0)
+        {
+            DDR_DBG_INFO("abort test due to ecc error\n");
+            // check ecc err info
+            parse_ecc_status();
+
+            uint32_t read_addr;
+            read_addr = (REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR1_OFFSET) & 0x7) // col[2:0]
+                      | (((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR0_OFFSET) >> 6) & 0x1) << 3) // bg[0]
+                      | (((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR1_OFFSET) >> 3) & 0xf) << 4) // col[6:3]
+                      | (((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR0_OFFSET) >> 4) & 0x3) << 8) // bank[1:0]
+                      | (((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR0_OFFSET) >> 7) & 0x1) << 10) // bg[1]
+                      | ((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR0_OFFSET) >> 12) << 11) // row[16:0]
+                      | ((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR0_OFFSET) & 0x1) << 28) // rank[0]
+                      | ((REG32(DDR_CTRL_BASE+XDC_ECC_CORR_ADDR1_OFFSET) >> 7) << 29) // col[9:7]
+                      ;
+            read_addr = read_addr << 1;
+
+            // clear ecc err info
+            REG32(DDR_CTRL_BASE+XDC_ECC_RPT_CTRL_OFFSET) =
+                XDC_ECC_RPT_CTRL_CORR_ERR_INT_CLR_VAL(1) |
+                XDC_ECC_RPT_CTRL_UNCORR_ERR_INT_CLR_VAL(1) |
+                XDC_ECC_RPT_CTRL_CORR_ERR_CNT_CLR_VAL(1) |
+                XDC_ECC_RPT_CTRL_UNCORR_ERR_CNT_CLR_VAL(1) ;
+
+            DDR_DBG_INFO("\nread addr 0x%08x, rdata63to32=0x%08x, rdata31to0=0x%08x\n", read_addr, (uint32_t)(REG64(read_addr) >> 32), (uint32_t)(REG64(read_addr) & 0xffffffff));
+            DDR_DBG_INFO("\nread addr 0x%08x, rdata63to32=0x%08x, rdata31to0=0x%08x\n", read_addr, (uint32_t)(REG64(read_addr) >> 32), (uint32_t)(REG64(read_addr) & 0xffffffff));
+            DDR_DBG_INFO("\nread addr 0x%08x, rdata63to32=0x%08x, rdata31to0=0x%08x\n", read_addr, (uint32_t)(REG64(read_addr) >> 32), (uint32_t)(REG64(read_addr) & 0xffffffff));
+            DDR_DBG_INFO("\nread addr 0x%08x, rdata63to32=0x%08x, rdata31to0=0x%08x\n", read_addr, (uint32_t)(REG64(read_addr) >> 32), (uint32_t)(REG64(read_addr) & 0xffffffff));
+            DDR_DBG_INFO("\nread addr 0x%08x, rdata63to32=0x%08x, rdata31to0=0x%08x\n", read_addr, (uint32_t)(REG64(read_addr) >> 32), (uint32_t)(REG64(read_addr) & 0xffffffff));
+
+            // check ecc err info
+            parse_ecc_status();
+
+            break;
+        }
+#endif
+        test_cnt++;
+    }
+
+    DDR_DBG_INFO("ddr_phy_dqs_err_intr =0x%x\n", REG32(DDR_PHY_BASE+TOP_GNRL_INTR_STATUS_OFFSET) & TOP_GNRL_INTR_STATUS_DQS_ERR_INT);
+#ifdef INLN_ECC_EN
+    parse_ecc_status();
+#endif
+
+#ifdef CFG_SIMULATION
+    if (dma_test_status == SUCCESS)
+        simulation_pass();
+    else
+        simulation_fail();
+    while (1);
+#endif
+#endif
+
+    return;
+}
