@@ -33,7 +33,7 @@ configuration:
       - name: ux900fd
         arch: rv64imafdc
         abi: lp64d
-        cmodel: medlow
+        cmodel: medany
         description: ux900fd Core(ARCH=rv64imafdc, ABI=lp64d)
 
   nuclei_archext:
