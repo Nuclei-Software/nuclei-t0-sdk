@@ -153,6 +153,8 @@ setconfig:
     condition: $( ! contains(${nuclei_archext}, "zc"))
   - config: nmsislibarch
     value: ${nuclei_arch}
+  - config: cpu_series
+    value: 300
 
 ## Debug Configuration for this SoC
 debugconfig:
@@ -210,6 +212,8 @@ buildconfig:
       - defines: SMP_CPU_CNT=${nuclei_smp}
         condition: $( ${nuclei_smp} > 1 )
       - defines: BOOT_HARTID=${boothartid}
+      - defines: CPU_SERIES=${cpu_series}
+        condition: $( ${cpu_series} != "" )
       - defines: RUNMODE_IC_EN=1
         condition: $( contains(${nuclei_cache}, "ic"))
       - defines: RUNMODE_IC_EN=0
