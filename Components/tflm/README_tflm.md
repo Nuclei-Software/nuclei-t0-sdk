@@ -124,7 +124,7 @@ selected download mode's memory is too small — switch `DOWNLOAD` to `flashxip2
 
 ## Use TFLM in Nuclei Studio IDE
 
-1. Use a Nuclei Studio release that supports T0 packages (>= 2023.10; see top-level
+1. Use a Nuclei Studio release that supports T0 packages (>= 2026.10; see top-level
    `README.md`). The IDE bundles a matched Nuclei RISC-V Toolchain, QEMU and OpenOCD.
 2. Import the T0-SDK NPK package (`sdk-t0_sdk`, top-level `npk.yml`) via the NPK
    package manager (Package Management in the IDE).

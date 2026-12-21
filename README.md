@@ -11,7 +11,7 @@ Four RTOSes are integrated in t0-sdk: **FreeRTOS**, **UCOSII**, **RT-Thread** an
 * Ubuntu Linux >= 16.04 LTS or Windows >= 7
   - **Linux**: GNU Make >= 3.82
   - **Windows**: [Windows Build Tools](https://nucleisys.com/download.php)
-* [Nuclei Studio >= 2023.10](https://nucleisys.com/download.php)
+* [Nuclei Studio >= 2026.10](https://nucleisys.com/download.php)
   - Nuclei Studio can import the t0-sdk NPK package to provide IDE project wizard create/build/debug.
   - Nuclei Studio also contains a matched release of Nuclei RISC-V Toolchain / QEMU / OpenOCD, so downloading the IDE is enough.
 * Nuclei RISC-V Toolchain >= 2026.10 (toolchain prefix `riscv64-unknown-elf-`)
@@ -22,11 +22,11 @@ t0-sdk ships five T0 SoC variants, all of them share a single evaluation board `
 
 | SoC directory         | Core    | ARCH          | ABI     | Note                              |
 | --------------------- | ------- | ------------- | ------- | --------------------------------- |
-| `SoC/t0_core0`        | n300fd  | rv32imafd     | ilp32d  | 32-bit control core (default SoC) |
-| `SoC/t0_cluster1_core0` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, no Vector                 |
-| `SoC/t0_cluster1_core1` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, no Vector                 |
-| `SoC/t0_cluster2_core0` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, with RISC-V Vector, SMP=2 |
-| `SoC/t0_cluster2_core1` | ux900fd | rv64imafdcsu  | lp64d   | 64-bit, with RISC-V Vector, SMP=2 |
+| `SoC/t0_core0`        | n300fd  | rv32imafdc    | ilp32d  | 32-bit control core (default SoC) |
+| `SoC/t0_cluster1_core0` | ux900fd | rv64imafdc    | lp64d   | 64-bit (S/U mode, no Vector)      |
+| `SoC/t0_cluster1_core1` | ux900fd | rv64imafdc    | lp64d   | 64-bit (S/U mode, no Vector)      |
+| `SoC/t0_cluster2_core0` | ux900fd | rv64imafdc    | lp64d   | 64-bit (S/U mode), Vector, SMP=2  |
+| `SoC/t0_cluster2_core1` | ux900fd | rv64imafdc    | lp64d   | 64-bit (S/U mode), Vector, SMP=2  |
 
 The board package is placed in `SoC/<variant>/Board/t0_eval/`.
 
@@ -48,7 +48,6 @@ $NUCLEI_SDK_ROOT
 │   ├── Makefile.conf
 │   ├── Makefile.core
 │   ├── Makefile.files
-│   ├── Makefile.global
 │   ├── Makefile.misc
 │   ├── Makefile.rtos
 │   ├── Makefile.rules
@@ -59,7 +58,7 @@ $NUCLEI_SDK_ROOT
 │   ├── CJSON
 │   ├── EEPROM
 │   ├── FATFS
-│   ├── LwIP
+│   ├── LWIP
 │   ├── NOR_FLASH
 │   ├── PSRAM
 │   ├── SDMMC
@@ -117,7 +116,7 @@ $NUCLEI_SDK_ROOT
 
 * **Components**
 
-  Reusable component libraries: **CHERRYUSB**, **CJSON**, **EEPROM**, **FATFS**, **LwIP**, **NOR_FLASH**, **PSRAM**, **SDMMC**, **SPI_SDCard** and **tflm**.
+  Reusable component libraries: **CHERRYUSB**, **CJSON**, **EEPROM**, **FATFS**, **LWIP**, **NOR_FLASH**, **PSRAM**, **SDMMC**, **SPI_SDCard** and **tflm**.
 
 * **doc**
 
@@ -219,6 +218,7 @@ In **%NUCLEI_TOOL_ROOT%** (Windows):
 * When you change **SOC**, **CORE** or **DOWNLOAD**, run `make clean` first.
 * To pass extra compiler flags, set **COMMON_FLAGS** (all c/asm/cpp), **CFLAGS** (c only), **ASMFLAGS** (asm only) or **CXXFLAGS** (cpp only) in the application Makefile.
 * To pass extra linker flags, use **LDFLAGS**; to add library directories, use **LIBDIRS**.
+* The **DOWNLOAD** mode supported and the default download mode may differ between examples, check the example's `Makefile` / `npk.yml` (and the board's `download_mode` choices) before building.
 * Pass `V=1` to show verbose compiling info. Sample output:
   ~~~console
   $ make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm V=1 all
