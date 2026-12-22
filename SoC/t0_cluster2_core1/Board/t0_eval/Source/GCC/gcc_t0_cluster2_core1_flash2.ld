@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 /******************************************************************************
- * @file     gcc_t0_cluster2_core0_flash.ld
+ * @file     gcc_t0_cluster2_core1_flash.ld
  * @brief    GNU Linker Script for Nuclei N/NX based device in flash Download Mode
  * @version  V1.0.0
  * @date     17. Dec 2019

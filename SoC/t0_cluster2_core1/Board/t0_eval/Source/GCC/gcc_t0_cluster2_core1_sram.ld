@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 /******************************************************************************
- * @file     gcc_t0_cluster2_core0_sram.ld
+ * @file     gcc_t0_cluster2_core1_sram.ld
  * @brief    GNU Linker Script for Nuclei N/NX based device in sram Download Mode
  * @version  V1.0.0
  * @date     17. Dec 2019
