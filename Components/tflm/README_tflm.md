@@ -14,9 +14,10 @@ The TFLM component is packaged as `mwp-t0_sdk_tflm` and depends on `sdk-t0_sdk`.
 | --------- | ----------- |
 | `tensorflow/` | TFLM runtime sources (compiled when `REBUILD_TFLM=1`) |
 | `libnacc/` | NACC accelerator op wrappers (`USE_NACC_ALT=1`) |
-| `signal/`, `third_party/` | TFLM third-party dependencies (kissfft, flatbuffers, gemmlowp, ruy) |
+| `signal/` | TFLM signal kernels (FFT, energy, delay, filter bank, ...) |
+| `third_party/` | Third-party dependencies (`flatbuffers`, `kissfft`) |
 | `examples/` | Model examples, see `examples/` below |
-| `tflite-tools/` | Host tools for model analysis, codegen, stress testing |
+| `tflite-tools/` | Host Python tools for model analysis, ONNX/PyTorch conversion, operator fusion, code generation, layer-by-layer debug and stress testing |
 | `doc/` | Additional guides (`Nuclei_NACC_SDK_Evaluation_Guide.md`, `Tflite_Tools_Detail_Guide.md`) |
 
 ## Supported platforms
@@ -30,13 +31,14 @@ The examples build with the T0-SDK build system for the SoCs shipped in this SDK
 
 All of them use the `t0_eval` evaluation board (`BOARD=t0_eval`).
 
-The example `Makefile`s default to `SOC=t0_core0`, `CORE=n300fd` and `DOWNLOAD=ddr`
-(use the DDR boot flow on T0). The linker scripts live in
-`SoC/<soc>/Board/t0_eval/Source/GCC/gcc_<soc>_<mode>.ld`; the download modes listed
-in the board package (`SoC/<soc>/Board/t0_eval/npk.yml`) are `ilm`, `flashxip2`,
-`flash2` and `sram` (`t0_cluster1_core0` / `t0_cluster1_core1` have no `ilm` mode).
-Pass `SOC=`, `CORE=` or `DOWNLOAD=` on the make command line to override the
-defaults, e.g. `make SOC=t0_core0 CORE=n300fd DOWNLOAD=flashxip2 clean all`.
+The example `Makefile`s default to `SOC=t0_core0`, `CORE=n300fd` and `DOWNLOAD=ddr`.
+TFLM examples must be built and run in `ddr` mode: the TFLM runtime together with a
+model is too large for the on-chip ILM/SRAM and flash modes (even the smallest `mnist`
+example overflows `ilm`), so DDR must be initialized before running the examples (see
+"Memory notes" below). The linker scripts live in
+`SoC/<soc>/Board/t0_eval/Source/GCC/gcc_<soc>_<mode>.ld`; every SoC provides
+`gcc_<soc>_ddr.ld`. Pass `SOC=` or `CORE=` on the make command line to override the
+defaults, e.g. `make SOC=t0_cluster1_core0 CORE=ux900fd STDCLIB=newlib_full DOWNLOAD=ddr clean all`.
 
 ## Use TFLM in Terminal
 
@@ -57,7 +59,7 @@ The model examples live in `Components/tflm/examples/<name>` (for most examples 
 
 ~~~shell
 cd Components/tflm/examples/mnist/src
-make SOC=t0_core0 CORE=n300fd DOWNLOAD=flashxip2 clean all
+make SOC=t0_core0 CORE=n300fd STDCLIB=newlib_full DOWNLOAD=ddr clean all
 ~~~
 
 Build switches:
@@ -71,23 +73,24 @@ Build switches:
 To build for a 64-bit cluster core:
 
 ~~~shell
-make SOC=t0_cluster1_core0 CORE=ux900fd DOWNLOAD=ilm clean all
+make SOC=t0_cluster1_core0 CORE=ux900fd DOWNLOAD=ddr clean all
 ~~~
 
 ### 3. Run on the T0 evaluation board
 
-Configure the board and open a UART terminal (baudrate `115200`), then flash and run:
+Configure the board and open a UART terminal (baudrate `115200`), then download and
+run. The examples run from DDR, so initialize DDR first (see "Memory notes" below):
 
 ~~~shell
 cd Components/tflm/examples/mnist/src
-make SOC=t0_core0 CORE=n300fd DOWNLOAD=ilm clean all upload
+make SOC=t0_core0 CORE=n300fd DOWNLOAD=ddr clean all upload
 ~~~
 
 Or start OpenOCD and GDB separately:
 
 ~~~shell
-make SOC=t0_core0 CORE=n300fd DOWNLOAD=ilm run_openocd   # terminal 1
-make SOC=t0_core0 CORE=n300fd DOWNLOAD=ilm run_gdb       # terminal 2
+make SOC=t0_core0 CORE=n300fd STDCLIB=newlib_full DOWNLOAD=ddr run_openocd   # terminal 1
+make SOC=t0_core0 CORE=n300fd STDCLIB=newlib_full DOWNLOAD=ddr run_gdb       # terminal 2
 ~~~
 
 The banner is printed by `SoC/t0_core0/Common/Source/system_t0.c`, and the mnist example
@@ -95,8 +98,8 @@ prints results like:
 
 ~~~log
 Nuclei SDK Build Time: May 26 2023, 11:05:15
-Download Mode: ILM
-CPU Frequency 100000000 Hz
+Download Mode: DDR
+CPU Frequency 16000000 Hz
 CPU HartID: 0
 ...
 Predict result is 5, precision: 0.99
@@ -110,17 +113,27 @@ Compare Pass
 ### 4. Memory notes
 
 T0 uses small on-chip memories by default (for `t0_core0`: ILM 64K and RAM 64K in `ilm`
-mode; `sram` mode gives 64K sram + 128K ram; `flashxip2` / `flash2` add 16M flash).
-Most model examples do not fit in `ilm`/`sram`; use a flash mode for larger models:
+mode; `sram` mode gives 64K sram + 128K ram). The TFLM runtime plus a model does not
+fit in ILM, SRAM or flash — even the smallest `mnist` example overflows `ilm`
+(`section .text will not fit in region ilm`) — so TFLM examples can only be tested
+with `DOWNLOAD=ddr`. DDR must be initialized first: run the DDR test case to initialize
+the DDR controller:
 
 ~~~shell
-make SOC=t0_core0 CORE=n300fd DOWNLOAD=flashxip2 clean all
+cd soc_test_cases/t0_core0/DDR_TOP/ddr_top0/lpddr4_1600_t0_evb
+make SOC=t0_core0 upload -j$(nproc)
 ~~~
 
-If you see a linker error such as `section .text will not fit in region ...`, the
-selected download mode's memory is too small — switch `DOWNLOAD` to `flashxip2` or
-`flash2`. The memory layout is defined in
-`SoC/t0_core0/Board/t0_eval/Source/GCC/gcc_t0_core0_<mode>.ld`.
+Then build and run the TFLM example with `DOWNLOAD=ddr`:
+
+~~~shell
+cd Components/tflm/examples/<name>/src
+make SOC=t0_cluster1_core0 CORE=ux900fd STDCLIB=newlib_full DOWNLOAD=ddr clean all
+~~~
+
+The memory layout is defined in
+`SoC/<soc>/Board/t0_eval/Source/GCC/gcc_<soc>_<mode>.ld` (`gcc_<soc>_ddr.ld` gives
+the DDR layout).
 
 ## Use TFLM in Nuclei Studio IDE
 
@@ -137,9 +150,10 @@ selected download mode's memory is too small — switch `DOWNLOAD` to `flashxip2
      items and click Finish.
 5. Build and run the application from the IDE.
 
-**Note:** If you meet a memory overflow error when building a project, select a flash
-download mode (`flashxip2` / `flash2`) in the project configuration, or build from
-terminal with the `DOWNLOAD` shown above.
+**Note:** The examples are configured to use the `ddr` download mode in their
+`npk.yml` (`setconfig: download_mode: ddr`) because they do not fit in the on-chip
+memories or flash. Initialize DDR first (see "Memory notes" above), and make sure the
+`ddr` download mode is selected if you create or modify a project.
 
 The available examples are under `Components/tflm/examples/`:
 `ecg_mobilenet`, `ecg_mobilenet_int16`, `efficientnet`, `efficientnetv2`,
