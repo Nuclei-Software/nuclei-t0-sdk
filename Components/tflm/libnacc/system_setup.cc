@@ -67,6 +67,9 @@ void nacc_clk_en_and_rst(void)
   nacc0_set_rst(DISABLE);
   nacc0_set_rst(ENABLE);
 #endif
+
+  nacc0_clk_s_mux_sel(NACC0_CLK_S_MUX_SEL_SYS_PLL_CLK);
+  nacc0_clk_div(0);
 }
 
   /* register irq handler for nacc */
