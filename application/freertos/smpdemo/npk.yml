@@ -32,7 +32,7 @@ setconfig:
   - config: nuclei_smp
     value: 2
   - config: nuclei_core
-    value: nx900
+    value: ux900fd
   - config: heapsz
     value: 2K
   - config: stacksz
