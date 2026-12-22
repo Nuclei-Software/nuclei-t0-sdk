@@ -92,36 +92,6 @@
 #define DAC_SFT_TRIG_CH1_POS    0                   /*!< software trigger channel 1 value */
 #define DAC_SFT_TRIG_CH2_POS    1                   /*!< software trigger channel 2 value */
 
-/* ------------------------------ legacy aliases (kept for compatibility, deprecated) ------------------------------ */
-#define EN1             DAC_CR_EN1_POS
-#define TEN1            DAC_CR_TEN1_POS
-#define TSEL1           DAC_CR_TSEL1_POS
-#define WAVE1           DAC_CR_WAVE1_POS
-#define MAMP1           DAC_CR_MAMP1_POS
-#define DMAEN1          DAC_CR_DMAEN1_POS
-#define DMAUDRIE1       DAC_CR_DMAUDRIE1_POS
-#define CEN1            DAC_CR_CEN1_POS
-#define EN2             DAC_CR_EN2_POS
-#define TEN2            DAC_CR_TEN2_POS
-#define TSEL2           DAC_CR_TSEL2_POS
-#define WAVE2           DAC_CR_WAVE2_POS
-#define MAMP2           DAC_CR_MAMP2_POS
-#define DMAEN2          DAC_CR_DMAEN2_POS
-#define DMAUDRIE2       DAC_CR_DMAUDRIE2_POS
-#define CEN2            DAC_CR_CEN2_POS
-#define SWTRIG1         DAC_SWTRGR_SWTRIG1_POS
-#define SWTRIG2         DAC_SWTRGR_SWTRIG2_POS
-#define DACC1DHR_0      DAC_DACC1DHR_0_POS
-#define DACC1DHR_4      DAC_DACC1DHR_4_POS
-#define DHR8RD_C1       DAC_DHR8RD_C1_POS
-#define DHR8RD_C2       DAC_DHR8RD_C2_POS
-#define DHR12LD_C1      DAC_DHR12LD_C1_POS
-#define DHR12LD_C2      DAC_DHR12LD_C2_POS
-#define DHR12RD_C1      DAC_DHR12RD_C1_POS
-#define DHR12RD_C2      DAC_DHR12RD_C2_POS
-#define SFT_TRIG_CH1    DAC_SFT_TRIG_CH1_POS
-#define SFT_TRIG_CH2    DAC_SFT_TRIG_CH2_POS
-
 /* -------------------------------------------- register field bit mask -------------------------------------------- */
 /* ===== DAC CR register definition, channel 1 ===== */
 #define DAC_CR_EN1              BIT(0)              /*!< EN1 : channel 1 enable */
@@ -202,32 +172,6 @@
 #define DAC_NO_WAVE             0                   /*!< CR.WAVE : no wave generation */
 #define DAC_NOISE_WAVE          1                   /*!< CR.WAVE : noise wave generation */
 #define DAC_TRIANGLE_WAVE       2                   /*!< CR.WAVE : triangle wave generation */
-
-/* ------------------------------ legacy aliases (kept for compatibility, deprecated) ------------------------------ */
-#define TIM1_TRGO               DAC_TIM1_TRGO
-#define TIM2_TRGO               DAC_TIM2_TRGO
-#define TIM4_TRGO               DAC_TIM4_TRGO
-#define TIM5_TRGO               DAC_TIM5_TRGO
-#define TIM6_TRGO               DAC_TIM6_TRGO
-#define TIM7_TRGO               DAC_TIM7_TRGO
-#define TIM8_TRGO               DAC_TIM8_TRGO
-#define TIM15_TRGO              DAC_TIM15_TRGO
-#define HRTIME1_DACTRG1         DAC_HRTIME1_DACTRG1
-#define HRTIME1_DACTRG2         DAC_HRTIME1_DACTRG2
-#define LPTIM1_OUT              DAC_LPTIM1_OUT
-#define LPTIM2_OUT              DAC_LPTIM2_OUT
-#define EXTI9                   DAC_EXTI9
-#define SWTRIG                  DAC_SWTRIG
-#define B8R                     DAC_B8R
-#define B12L                    DAC_B12L
-#define B12R                    DAC_B12R
-#define HARD_TRG                DAC_HARD_TRG
-#define SFT_TRG                 DAC_SFT_TRG
-#define WAVE_ENABLE             DAC_WAVE_ENABLE
-#define WAVE_DISABLE            DAC_WAVE_DISABLE
-#define NO_WAVE                 DAC_NO_WAVE
-#define NOISE_WAVE              DAC_NOISE_WAVE
-#define TRIANGLE_WAVE           DAC_TRIANGLE_WAVE
 
 #define DAC_SUCCESS             0
 

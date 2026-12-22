@@ -182,85 +182,6 @@
 #define ADC_CFGDATA_DATA_EN_POS  0                  /*!< DATA_EN bit position */
 #define ADC_CFGDATA_DATA_POS    1                   /*!< DATA[12:1] position */
 
-/* ------------------------------ legacy aliases (kept for compatibility, deprecated) ------------------------------ */
-#define DUAL                ADC_CCR_DUAL_POS
-#define DELAY               ADC_CCR_DELAY_POS
-#define CKMODE              ADC_CCR_CKMODE_POS
-#define PRESC               ADC_CCR_PRESC_POS
-#define VREFEN              ADC_CCR_VREFEN_POS
-#define VSENSEEN            ADC_CCR_VSENSEEN_POS
-#define VBATEN              ADC_CCR_VBATEN_POS
-#define FIFO2EMPT           ADC_CCR_FIFO2EMPT_POS
-#define DMAEN               ADC_CFGR_DMAEN_POS
-#define RES                 ADC_CFGR_RES_POS
-#define EXTSEL              ADC_CFGR_EXTSEL_POS
-#define EXTEN               ADC_CFGR_EXTEN_POS
-#define OVRMOD              ADC_CFGR_OVRMOD_POS
-#define CONT                ADC_CFGR_CONT_POS
-#define SCANEN              ADC_CFGR_SCANEN_POS
-#define DISCEN              ADC_CFGR_DISCEN_POS
-#define DISCNUM             ADC_CFGR_DISCNUM_POS
-#define AWD1SGL             ADC_CFGR_AWD1SGL_POS
-#define AWD1EN              ADC_CFGR_AWD1EN_POS
-#define AWD1CH              ADC_CFGR_AWD1CH_POS
-#define AWD1OVR             ADC_CFGR_AWD1OVR_POS
-#define TROVS               ADC_CFGR_TROVS_POS
-#define L                   ADC_SQR0_L_POS
-#define SQ1                 ADC_SQR0_SQ1_POS
-#define SQ2                 ADC_SQR0_SQ2_POS
-#define SQ3                 ADC_SQR0_SQ3_POS
-#define SQ4                 ADC_SQR0_SQ4_POS
-#define SQR5                ADC_SQR1_SQR5_POS
-#define SQR6                ADC_SQR1_SQR6_POS
-#define SQR7                ADC_SQR1_SQR7_POS
-#define SQR8                ADC_SQR1_SQR8_POS
-#define SQR9                ADC_SQR1_SQR9_POS
-#define SQR10               ADC_SQR2_SQR10_POS
-#define SQR11               ADC_SQR2_SQR11_POS
-#define SQR12               ADC_SQR2_SQR12_POS
-#define SQR13               ADC_SQR2_SQR13_POS
-#define SQR14               ADC_SQR2_SQR14_POS
-#define SQR15               ADC_SQR3_SQR15_POS
-#define SQR16               ADC_SQR3_SQR16_POS
-#define SQR17               ADC_SQR3_SQR17_POS
-#define SQR18               ADC_SQR3_SQR18_POS
-#define SQR19               ADC_SQR3_SQR19_POS
-#define SQR20               ADC_SQR4_SQR20_POS
-#define SQR21               ADC_SQR4_SQR21_POS
-#define SQR22               ADC_SQR4_SQR22_POS
-#define SQR23               ADC_SQR4_SQR23_POS
-#define SQR24               ADC_SQR4_SQR24_POS
-#define SQR25               ADC_SQR5_SQR25_POS
-#define SQR26               ADC_SQR5_SQR26_POS
-#define SQR27               ADC_SQR5_SQR27_POS
-#define SQR28               ADC_SQR5_SQR28_POS
-#define SQR29               ADC_SQR5_SQR29_POS
-#define SQR30               ADC_SQR6_SQR30_POS
-#define SQR31               ADC_SQR6_SQR31_POS
-#define SQR32               ADC_SQR6_SQR32_POS
-#define SQR33               ADC_SQR6_SQR33_POS
-#define SQR34               ADC_SQR6_SQR34_POS
-#define SQR35               ADC_SQR7_SQR35_POS
-#define SQR36               ADC_SQR7_SQR36_POS
-#define SQR37               ADC_SQR7_SQR37_POS
-#define SQR38               ADC_SQR7_SQR38_POS
-#define SQR39               ADC_SQR7_SQR39_POS
-#define CALEN               ADC_CR_CALEN_POS
-#define OFFSETEN            ADC_CR_OFFSETEN_POS
-#define ADEN                ADC_CR_ADEN_POS
-#define ADDIS               ADC_CR_ADDIS_POS
-#define ADSTART             ADC_CR_ADSTART_POS
-#define ADSTP               ADC_CR_ADSTP_POS
-#define EOSMP               ADC_ISR_EOSMP_POS
-#define EOC                 ADC_ISR_EOC_POS
-#define EOS                 ADC_ISR_EOS_POS
-#define OVR                 ADC_ISR_OVR_POS
-#define AWD1                ADC_ISR_AWD1_POS
-#define AWD2                ADC_ISR_AWD2_POS
-#define AWD3                ADC_ISR_AWD3_POS
-#define DATA_EN             ADC_CFGDATA_DATA_EN_POS
-#define DATA                ADC_CFGDATA_DATA_POS
-
 /* -------------------------------------------- register field bit mask -------------------------------------------- */
 /* ===== ADC CCR register definition ===== */
 #define ADC_CCR_DUAL            BITS(0,3)           /*!< DUAL[3:0] : dual/triple/scan mode select */
@@ -370,39 +291,6 @@
 #define ADC_CHANNEL_13           13
 #define ADC_CHANNEL_14           14
 #define ADC_CHANNEL_15           15
-
-/* ------------------------------ legacy aliases (kept for compatibility, deprecated) ------------------------------ */
-#define SCAN                    ADC_SCAN
-#define NOSCAN                  ADC_NOSCAN
-#define SINGLE_CONVERT          ADC_SINGLE_CONVERT
-#define CONTINU_CONVERT         ADC_CONTINU_CONVERT
-#define NOSPACE_MODE            ADC_NOSPACE_MODE
-#define SPACE_MODE              ADC_SPACE_MODE
-#define TRIGER_EXTERNEL         ADC_TRIGER_EXTERNEL
-#define TRIGER_SOFT             ADC_TRIGER_SOFT
-#define EVNET_ID_0              ADC_EVNET_ID_0
-#define NOREPLACE_DOUT          ADC_NOREPLACE_DOUT
-#define REPLACE_DOUT            ADC_REPLACE_DOUT
-#define RESOLUTION_6            ADC_RESOLUTION_6
-#define RESOLUTION_8            ADC_RESOLUTION_8
-#define RESOLUTION_10           ADC_RESOLUTION_10
-#define RESOLUTION_12           ADC_RESOLUTION_12
-#define CHANNEL_0               ADC_CHANNEL_0
-#define CHANNEL_1               ADC_CHANNEL_1
-#define CHANNEL_2               ADC_CHANNEL_2
-#define CHANNEL_3               ADC_CHANNEL_3
-#define CHANNEL_4               ADC_CHANNEL_4
-#define CHANNEL_5               ADC_CHANNEL_5
-#define CHANNEL_6               ADC_CHANNEL_6
-#define CHANNEL_7               ADC_CHANNEL_7
-#define CHANNEL_8               ADC_CHANNEL_8
-#define CHANNEL_9               ADC_CHANNEL_9
-#define CHANNEL_10              ADC_CHANNEL_10
-#define CHANNEL_11              ADC_CHANNEL_11
-#define CHANNEL_12              ADC_CHANNEL_12
-#define CHANNEL_13              ADC_CHANNEL_13
-#define CHANNEL_14              ADC_CHANNEL_14
-#define CHANNEL_15              ADC_CHANNEL_15
 
 #define ADC_SUCCESS             0
 #define ADC_ERROR               1
