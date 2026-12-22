@@ -49,7 +49,7 @@ extern "C"
 
 #define c_inv_mant_mask ~0x7f800000u
 #define c_cephes_SQRTHF 0.707106781186547524
-#define c_cephes_log_t0 7.0376836292e-2
+#define c_cephes_log_p0 7.0376836292e-2
 #define c_cephes_log_p1 -1.1514610310e-1
 #define c_cephes_log_p2 1.1676998740e-1
 #define c_cephes_log_p3 -1.2420140846e-1
@@ -94,7 +94,7 @@ extern "C"
                                                                                                                                       \
         vfloat32m##LMUL##_t z = __riscv_vfmul_vv_f32m##LMUL(x, x, vl);                                                                \
                                                                                                                                       \
-        vfloat32m##LMUL##_t y = __riscv_vfmul_vf_f32m##LMUL(x, c_cephes_log_t0, vl);                                                  \
+        vfloat32m##LMUL##_t y = __riscv_vfmul_vf_f32m##LMUL(x, c_cephes_log_p0, vl);                                                  \
         y = __riscv_vfadd_vf_f32m##LMUL(y, c_cephes_log_p1, vl);                                                                      \
         y = __riscv_vfmul_vv_f32m##LMUL(y, x, vl);                                                                                    \
         y = __riscv_vfadd_vf_f32m##LMUL(y, c_cephes_log_p2, vl);                                                                      \
@@ -141,7 +141,7 @@ _RVV_FLOAT32_LOG_OP(8, 4)
 #define c_cephes_exp_C1 0.693359375
 #define c_cephes_exp_C2 -2.12194440e-4
 
-#define c_cephes_exp_t0 1.9875691500e-4
+#define c_cephes_exp_p0 1.9875691500e-4
 #define c_cephes_exp_p1 1.3981999507e-3
 #define c_cephes_exp_p2 8.3334519073e-3
 #define c_cephes_exp_p3 4.1665795894e-2
@@ -171,7 +171,7 @@ _RVV_FLOAT32_LOG_OP(8, 4)
         x = __riscv_vfsub_vv_f32m##LMUL(x, tmp, vl);                                                      \
         x = __riscv_vfsub_vv_f32m##LMUL(x, z, vl);                                                        \
                                                                                                           \
-        vfloat32m##LMUL##_t y = __riscv_vfmul_vf_f32m##LMUL(x, c_cephes_exp_t0, vl);                      \
+        vfloat32m##LMUL##_t y = __riscv_vfmul_vf_f32m##LMUL(x, c_cephes_exp_p0, vl);                      \
         z = __riscv_vfmul_vv_f32m##LMUL(x, x, vl);                                                        \
                                                                                                           \
         y = __riscv_vfadd_vf_f32m##LMUL(y, c_cephes_exp_p1, vl);                                          \
@@ -206,10 +206,10 @@ _RVV_FLOAT32_EXP_OP(8, 4)
 #define c_minus_cephes_DP1 -0.78515625
 #define c_minus_cephes_DP2 -2.4187564849853515625e-4
 #define c_minus_cephes_DP3 -3.77489497744594108e-8
-#define c_sincof_t0        -1.9515295891e-4
+#define c_sincof_p0        -1.9515295891e-4
 #define c_sincof_p1        8.3321608736e-3
 #define c_sincof_p2        -1.6666654611e-1
-#define c_coscof_t0        2.443315711809948e-005
+#define c_coscof_p0        2.443315711809948e-005
 #define c_coscof_p1        -1.388731625493765e-003
 #define c_coscof_p2        4.166664568298827e-002
 #define c_cephes_FOPI      1.27323954473516 // 4 / M_PI
@@ -260,8 +260,8 @@ _RVV_FLOAT32_EXP_OP(8, 4)
         vfloat32m##LMUL##_t z = __riscv_vfmul_vv_f32m##LMUL(x, x, vl);                                                                                      \
         vfloat32m##LMUL##_t y1, y2;                                                                                                                         \
                                                                                                                                                             \
-        y1 = __riscv_vfmul_vf_f32m##LMUL(z, c_coscof_t0, vl);                                                                                               \
-        y2 = __riscv_vfmul_vf_f32m##LMUL(z, c_sincof_t0, vl);                                                                                               \
+        y1 = __riscv_vfmul_vf_f32m##LMUL(z, c_coscof_p0, vl);                                                                                               \
+        y2 = __riscv_vfmul_vf_f32m##LMUL(z, c_sincof_p0, vl);                                                                                               \
         y1 = __riscv_vfadd_vf_f32m##LMUL(y1, c_coscof_p1, vl);                                                                                              \
         y2 = __riscv_vfadd_vf_f32m##LMUL(y2, c_sincof_p1, vl);                                                                                              \
         y1 = __riscv_vfmul_vv_f32m##LMUL(y1, z, vl);                                                                                                        \
@@ -427,7 +427,7 @@ _RVV_FLOAT32_SIGMOID_OP(8, 4)
 #define c_erfc_efx  1.2837916613e-01f /* 0x3e0375d4 */
 #define c_erfc_efx8 1.0270333290e+00f /* 0x3f8375d4 */
 
-#define c_erfc_pt0 1.2837916613e-01f  /* 0x3e0375d4 */
+#define c_erfc_pp0 1.2837916613e-01f  /* 0x3e0375d4 */
 #define c_erfc_pp1 -3.2504209876e-01f /* 0xbea66beb */
 #define c_erfc_pp2 -2.8481749818e-02f /* 0xbce9528f */
 #define c_erfc_pp3 -5.7702702470e-03f /* 0xbbbd1489 */
@@ -538,7 +538,7 @@ _RVV_FLOAT32_FMA_HELPER(1)
         v = __riscv_vmerge_vvm_f32m##LMUL(tv, v, __riscv_vmfge_vf_f32m##LMUL##_b##MLEN(absx, 1.25f, vl),                                                                                                                                                                                                                                                                                                   \
                                           vl); /* absx < 1.25f ? tv : v  */                                                                                                                                                                                                                                                                                                                                \
                                                                                                                                                                                                                                                                                                                                                                                                            \
-        tu = __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vff_f32m##LMUL(t, c_erfc_pp4, c_erfc_pp3, vl), c_erfc_pp2, vl), c_erfc_pp1, vl), c_erfc_pt0, vl);                                                                                                                                                                           \
+        tu = __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vff_f32m##LMUL(t, c_erfc_pp4, c_erfc_pp3, vl), c_erfc_pp2, vl), c_erfc_pp1, vl), c_erfc_pp0, vl);                                                                                                                                                                           \
         tv = __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vvf_f32m##LMUL(t, __riscv_vfmadd_vff_f32m##LMUL(t, c_erfc_qq5, c_erfc_qq4, vl), c_erfc_qq3, vl), c_erfc_qq2, vl), c_erfc_qq1, vl);                                                                                                                                                                           \
         u = __riscv_vmerge_vvm_f32m##LMUL(tu, u, __riscv_vmfge_vf_f32m##LMUL##_b##MLEN(absx, 0.84375f, vl), vl); /* absx < 0.84375f ? tu : u */                                                                                                                                                                                                                                                            \
         v = __riscv_vmerge_vvm_f32m##LMUL(tv, v, __riscv_vmfge_vf_f32m##LMUL##_b##MLEN(absx, 0.84375f, vl), vl); /* absx <  0.84375f ? tv : v */                                                                                                                                                                                                                                                           \

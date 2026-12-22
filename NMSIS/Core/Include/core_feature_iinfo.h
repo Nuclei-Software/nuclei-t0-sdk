@@ -380,7 +380,7 @@ typedef struct {
     uint32_t reserved8[27];                             /*!< offset 0x012C */
     __IOM uint32_t crc_rf0;                             /*!< offset 0x0198 */
     __IOM uint32_t crc_rf1;                             /*!< offset 0x019C */
-    __IOM uint32_t crc_ft0;                             /*!< offset 0x01A0 */
+    __IOM uint32_t crc_fp0;                             /*!< offset 0x01A0 */
     __IM uint32_t etrace_info;                          /*!< offset 0x01A4 */
     __IOM uint32_t ecc_inj_addr_lo;                     /*!< offset 0x01A8 */
     __IOM uint32_t ecc_inj_addr_hi;                     /*!< offset 0x01AC */

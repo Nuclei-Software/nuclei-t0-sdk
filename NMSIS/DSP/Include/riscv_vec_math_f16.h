@@ -46,7 +46,7 @@ extern "C"
 
 #define c_inv_mant_mask_f16 -31745 // ~0x7c00u
 #define c_cephes_SQRTHF     0.707106781186547524
-#define c_cephes_log_t0     7.0376836292e-2
+#define c_cephes_log_p0     7.0376836292e-2
 #define c_cephes_log_p1     -1.1514610310e-1
 #define c_cephes_log_p2     1.1676998740e-1
 #define c_cephes_log_p3     -1.2420140846e-1
@@ -90,7 +90,7 @@ extern "C"
                                                                                                                                   \
         vfloat16m##LMUL##_t z = __riscv_vfmul_vv_f16m##LMUL(x, x, vl);                                                            \
                                                                                                                                   \
-        vfloat16m##LMUL##_t y = __riscv_vfmul_vf_f16m##LMUL(x, (float16_t)c_cephes_log_t0, vl);                                   \
+        vfloat16m##LMUL##_t y = __riscv_vfmul_vf_f16m##LMUL(x, (float16_t)c_cephes_log_p0, vl);                                   \
         y = __riscv_vfadd_vf_f16m##LMUL(y, (float16_t)c_cephes_log_p1, vl);                                                       \
         y = __riscv_vfmul_vv_f16m##LMUL(y, x, vl);                                                                                \
         y = __riscv_vfadd_vf_f16m##LMUL(y, (float16_t)c_cephes_log_p2, vl);                                                       \
@@ -137,7 +137,7 @@ _RVV_FLOAT16_LOG_OP(8, 2)
 #define c_cephes_exp_C1 0.693359375
 #define c_cephes_exp_C2 -2.12194440e-4
 
-#define c_cephes_exp_t0 1.9875691500e-4
+#define c_cephes_exp_p0 1.9875691500e-4
 #define c_cephes_exp_p1 1.3981999507e-3
 #define c_cephes_exp_p2 8.3334519073e-3
 #define c_cephes_exp_p3 4.1665795894e-2
@@ -167,7 +167,7 @@ _RVV_FLOAT16_LOG_OP(8, 2)
         x = __riscv_vfsub_vv_f16m##LMUL(x, tmp, vl);                                                                      \
         x = __riscv_vfsub_vv_f16m##LMUL(x, z, vl);                                                                        \
                                                                                                                           \
-        vfloat16m##LMUL##_t y = __riscv_vfmul_vf_f16m##LMUL(x, (float16_t)c_cephes_exp_t0, vl);                           \
+        vfloat16m##LMUL##_t y = __riscv_vfmul_vf_f16m##LMUL(x, (float16_t)c_cephes_exp_p0, vl);                           \
         z = __riscv_vfmul_vv_f16m##LMUL(x, x, vl);                                                                        \
                                                                                                                           \
         y = __riscv_vfadd_vf_f16m##LMUL(y, (float16_t)c_cephes_exp_p1, vl);                                               \
@@ -202,10 +202,10 @@ _RVV_FLOAT16_EXP_OP(8, 2)
 #define c_minus_cephes_DP1 -0.78515625
 #define c_minus_cephes_DP2 -2.4187564849853515625e-4
 #define c_minus_cephes_DP3 -3.77489497744594108e-8
-#define c_sincof_t0        -1.9515295891e-4
+#define c_sincof_p0        -1.9515295891e-4
 #define c_sincof_p1        8.3321608736e-3
 #define c_sincof_p2        -1.6666654611e-1
-#define c_coscof_t0        2.443315711809948e-005
+#define c_coscof_p0        2.443315711809948e-005
 #define c_coscof_p1        -1.388731625493765e-003
 #define c_coscof_p2        4.166664568298827e-002
 #define c_cephes_FOPI      1.27323954473516 // 4 / M_PI
@@ -256,8 +256,8 @@ _RVV_FLOAT16_EXP_OP(8, 2)
         vfloat16m##LMUL##_t z = __riscv_vfmul_vv_f16m##LMUL(x, x, vl);                                                                                      \
         vfloat16m##LMUL##_t y1, y2;                                                                                                                         \
                                                                                                                                                             \
-        y1 = __riscv_vfmul_vf_f16m##LMUL(z, (float16_t)c_coscof_t0, vl);                                                                                    \
-        y2 = __riscv_vfmul_vf_f16m##LMUL(z, (float16_t)c_sincof_t0, vl);                                                                                    \
+        y1 = __riscv_vfmul_vf_f16m##LMUL(z, (float16_t)c_coscof_p0, vl);                                                                                    \
+        y2 = __riscv_vfmul_vf_f16m##LMUL(z, (float16_t)c_sincof_p0, vl);                                                                                    \
         y1 = __riscv_vfadd_vf_f16m##LMUL(y1, (float16_t)c_coscof_p1, vl);                                                                                   \
         y2 = __riscv_vfadd_vf_f16m##LMUL(y2, (float16_t)c_sincof_p1, vl);                                                                                   \
         y1 = __riscv_vfmul_vv_f16m##LMUL(y1, z, vl);                                                                                                        \

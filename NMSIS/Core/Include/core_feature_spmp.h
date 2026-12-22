@@ -90,7 +90,7 @@ typedef struct SPMP_CONFIG {
  *   spmpcfg0 and spmpcfg2 hold the configurations
  *   for the 16 sPMP entries, spmpcfg1 and spmpcfg3 are illegal
  * - For RV32, spmpcfg0–spmpcfg3, hold the configurations
- *   spmt0cfg–spmp15cfg for the 16 sPMP entries
+ *   spmp0cfg–spmp15cfg for the 16 sPMP entries
  */
 __STATIC_INLINE rv_csr_t __get_sPMPCFGx(uint32_t csr_idx)
 {
@@ -115,7 +115,7 @@ __STATIC_INLINE rv_csr_t __get_sPMPCFGx(uint32_t csr_idx)
  *   spmpcfg0 and spmpcfg2 hold the configurations
  *   for the 16 sPMP entries, spmpcfg1 and spmpcfg3 are illegal
  * - For RV32, spmpcfg0–spmpcfg3, hold the configurations
- *   spmt0cfg–spmp15cfg for the 16 sPMP entries
+ *   spmp0cfg–spmp15cfg for the 16 sPMP entries
  */
 __STATIC_INLINE void __set_sPMPCFGx(uint32_t csr_idx, rv_csr_t spmpcfg)
 {
