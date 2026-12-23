@@ -72,6 +72,9 @@ driver_api_sdk_base = T0_SDK_BASE
 _t0_doc_api_socs = os.environ.get('T0_DOC_API_SOCS', '').strip()
 driver_api_socs = [s for s in _t0_doc_api_socs.split(',') if s.strip()] or None
 driver_api_soc = os.environ.get('T0_DOC_API_SOC', '')
+# GitHub repository used for the Source/Header links in the generated driver pages.
+driver_api_github_repo = os.environ.get('T0_DOC_API_GITHUB_REPO', 'https://github.com/Nuclei-Software/nuclei-t0-sdk')
+driver_api_github_branch = os.environ.get('T0_DOC_API_GITHUB_BRANCH', 'main')
 
 
 def setup(app):

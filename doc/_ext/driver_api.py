@@ -24,6 +24,13 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from sphinx.application import Sphinx
 
 
+# GitHub repository used to build clickable source/header links in the RST
+# pages. Overridden by the Sphinx config values driver_api_github_repo and
+# driver_api_github_branch (see doc/source/conf.py).
+GITHUB_REPO_URL = "https://github.com/Nuclei-Software/nuclei-t0-sdk"
+GITHUB_BRANCH = "main"
+
+
 # ---------------------------------------------------------------------------
 # Doxygen comment parsing
 # ---------------------------------------------------------------------------
@@ -1040,6 +1047,18 @@ def discover_socs(sdk_base: Path) -> List[str]:
     return socs
 
 
+def _module_display_name(name: str) -> str:
+    """Display name of a driver module without the redundant ``t0_`` prefix."""
+    return name[3:] if name.startswith("t0_") else name
+
+
+def _github_link(path: str) -> str:
+    if not GITHUB_REPO_URL:
+        return _code(path)
+    url = f"{GITHUB_REPO_URL.rstrip('/')}/blob/{GITHUB_BRANCH}/{path}"
+    return f"`{path} <{url}>`__"
+
+
 def _write_soc_rst(sdk_base: Path, out_dir: Path, soc: str) -> List[ModuleInfo]:
     modules = collect_api_modules(sdk_base, soc)
     soc_dir = out_dir / soc
@@ -1069,16 +1088,17 @@ def _write_soc_rst(sdk_base: Path, out_dir: Path, soc: str) -> List[ModuleInfo]:
     for mod in modules:
         page = soc_dir / f"{mod.name}.rst"
         label = re.sub(r"\W", "_", mod.name)
+        title = _module_display_name(mod.name)
         lines = [
             f".. _driver_api_{soc}_{label}:",
             "",
-            mod.name,
-            "=" * len(mod.name),
+            title,
+            "=" * len(title),
             "",
-            f"* Source: ``{mod.source}``",
+            f"* Source: {_github_link(mod.source)}",
         ]
         for h in mod.headers:
-            lines.append(f"* Header: ``{h}``")
+            lines.append(f"* Header: {_github_link(h)}")
         lines.append("")
         if not mod.macros and not mod.types and not mod.functions:
             lines.append("No documented APIs were found for this module.")
@@ -1220,7 +1240,7 @@ def write_api_pdf(sdk_base: Path, out_pdf: Path, soc: str = "t0_core0") -> None:
     pdf.set_font("Helvetica", "", 9)
     pdf.multi_cell(
         0, 5,
-        _pdf_safe("Module index: " + ", ".join(m.name for m in modules)),
+        _pdf_safe("Module index: " + ", ".join(_module_display_name(m.name) for m in modules)),
         align="L",
     )
 
@@ -1269,7 +1289,7 @@ def write_api_pdf(sdk_base: Path, out_pdf: Path, soc: str = "t0_core0") -> None:
 
     for mod in modules:
         pdf.add_page()
-        heading(mod.name, 1)
+        heading(_module_display_name(mod.name), 1)
         body(f"Source: {mod.source}", italic=True, size=8)
         for h in mod.headers:
             body(f"Header: {h}", italic=True, size=8)
@@ -1332,6 +1352,9 @@ def write_api_pdf(sdk_base: Path, out_pdf: Path, soc: str = "t0_core0") -> None:
 # ---------------------------------------------------------------------------
 
 def _sync_api(app: Sphinx) -> None:
+    global GITHUB_REPO_URL, GITHUB_BRANCH
+    GITHUB_REPO_URL = app.config.driver_api_github_repo or ""
+    GITHUB_BRANCH = app.config.driver_api_github_branch or "main"
     sdk_base = Path(app.config.driver_api_sdk_base).resolve()
     socs = app.config.driver_api_socs
     if socs is None:
@@ -1351,6 +1374,8 @@ def setup(app: Sphinx) -> Dict[str, object]:
     app.add_config_value("driver_api_sdk_base", "", "env")
     app.add_config_value("driver_api_socs", None, "env")
     app.add_config_value("driver_api_soc", "t0_core0", "env")
+    app.add_config_value("driver_api_github_repo", GITHUB_REPO_URL, "env")
+    app.add_config_value("driver_api_github_branch", GITHUB_BRANCH, "env")
     app.connect("builder-inited", _sync_api)
     return {
         "version": "0.1.0",

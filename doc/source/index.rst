@@ -11,12 +11,8 @@ Welcome to the t0-sdk driver API reference documentation.
    `API Reference PDF (nucleit0socapi.pdf) <nucleit0socapi.pdf>`_.
 
 
-Sections
-********
-
 .. toctree::
    :maxdepth: 2
-   :caption: Contents
 
    api/index
 
