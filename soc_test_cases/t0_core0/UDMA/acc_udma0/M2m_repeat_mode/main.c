@@ -77,7 +77,7 @@ void main(void)
     uint8_t cmp_status = 0;
 
     udma_memory_init();
-    udma_config_t udma_init_struct;
+    UDMA_InitTypeDef udma_init_struct;
     udma_m2m_struct_init(&udma_init_struct);
     udma_init_struct.UDMA_DstBaseAddr = (uint32_t)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE));
     udma_init_struct.UDMA_SrcBaseAddr = (uint32_t)(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE));

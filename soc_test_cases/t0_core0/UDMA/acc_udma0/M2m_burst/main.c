@@ -49,7 +49,7 @@ void main(void)
     // /* Mark the non-cacheable memory region for USB DMA buffers */
     board_init_pmp();
 
-    udma_config_t udma_init_struct;
+    UDMA_InitTypeDef udma_init_struct;
     udma_m2m_struct_init(&udma_init_struct);
     udma_init_struct.UDMA_DstBaseAddr = (uint32_t)(s_udma_dst_buffer);
     udma_init_struct.UDMA_SrcBaseAddr = (uint32_t)(s_udma_src_buffer);
