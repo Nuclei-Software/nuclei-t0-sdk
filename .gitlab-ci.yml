@@ -34,6 +34,9 @@ sdk_check_npk:
     - echo "Validate and check npk.yml in this folder"
     - python3 tools/scripts/nsdk_cli/check_npk.py -d .
     - echo "npk.yml in this folder all PASS"
+    - echo "Validate and check config files in this folder"
+    - python3 tools/scripts/nsdk_cli/check_cfgfiles.py -d .
+    - echo "config files in this folder all PASS"
 
 build_t0:
   stage: build
