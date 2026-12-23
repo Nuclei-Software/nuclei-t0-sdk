@@ -8,11 +8,30 @@
 
 # Add the local Sphinx extensions directory to sys.path
 import os
+import subprocess
 import sys
 
 DOC_EXT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '_ext'))
 T0_SDK_BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 sys.path.insert(0, DOC_EXT_DIR)
+
+
+def _get_git_commit() -> str:
+    """Return the git commit hash the documentation is built from."""
+    for var in ('T0_DOC_GIT_COMMIT', 'CI_COMMIT_SHA', 'GITHUB_SHA'):
+        value = os.environ.get(var, '').strip()
+        if value:
+            return value[:12]
+    try:
+        return subprocess.check_output(
+            ['git', '-C', T0_SDK_BASE, 'rev-parse', '--short=12', 'HEAD'],
+            stderr=subprocess.DEVNULL,
+        ).decode('utf-8').strip()
+    except (OSError, subprocess.CalledProcessError):
+        return 'unknown'
+
+
+git_commit = _get_git_commit()
 
 
 # -- Project information -----------------------------------------------------
@@ -26,6 +45,10 @@ version = '0.9.0-dev'
 
 # The full version, including alpha/beta/rc tags
 release = '0.9.0-dev'
+
+rst_prolog = f"""
+.. |git_commit| replace:: ``{git_commit}``
+"""
 
 # -- General configuration ---------------------------------------------------
 
