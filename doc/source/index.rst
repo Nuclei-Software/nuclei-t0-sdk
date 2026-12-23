@@ -9,7 +9,7 @@ maintained in the `T0 online documentation <https://doc.nucleisys.com/ecochip_t0
 .. only:: html
 
    The prebuilt PDF version of this manual is available here:
-   `API Reference PDF (nucleit0socapi.pdf) <nucleit0socapi.pdf>`_.
+   `PDF (nucleit0sdk.pdf) <nucleit0sdk.pdf>`_.
 
 
 .. toctree::

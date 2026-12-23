@@ -17,7 +17,7 @@ sys.path.insert(0, DOC_EXT_DIR)
 
 # -- Project information -----------------------------------------------------
 
-project = 'Nuclei T0 SoC API'
+project = 'Nuclei T0 SDK'
 copyright = '2019-Present, Nuclei'
 author = 'Nuclei'
 
