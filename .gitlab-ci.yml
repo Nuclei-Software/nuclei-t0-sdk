@@ -26,7 +26,7 @@ stages:
   - build
   - doc
 
-sdk_check_npk:
+sdk_check:
   stage: build
   interruptible: true
   needs: []
@@ -41,7 +41,7 @@ sdk_check_npk:
 build_t0:
   stage: build
   interruptible: true
-  needs: [sdk_check_npk]
+  needs: [sdk_check]
   variables:
     APPCFG: tools/scripts/nsdk_cli/configs/t0/app.json
   parallel:
