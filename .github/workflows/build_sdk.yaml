@@ -39,6 +39,11 @@ jobs:
       with:
         fetch-depth: 0
 
+    - name: Install Python dependencies
+      run: |
+        python3 -m pip install -q --upgrade pip
+        python3 -m pip install -q -r tools/scripts/requirements.txt
+
     - name: Check npk.yml
       run: |
         echo "Validate and check npk.yml in this folder"
