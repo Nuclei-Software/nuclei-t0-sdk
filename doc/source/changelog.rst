@@ -6,8 +6,14 @@ Changelog
 V0.9.0-dev
 ----------
 
-First development release of the T0 SDK, derived from Nuclei SDK 0.9.0-dev.
-This release is still under development.
+First development release of the T0 SDK (version 0.9.0-dev), based on
+**Nuclei SDK 0.9.0** (tag ``0.9.0``). This release is still under development.
+
+.. note::
+
+   Version numbers of t0-sdk and Nuclei SDK are not in a one-to-one
+   correspondence; refer to the entries below to see which Nuclei SDK changes
+   this release includes.
 
 SoC and Board
 *************

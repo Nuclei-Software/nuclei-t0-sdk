@@ -8,6 +8,12 @@ software stack for Nuclei's T0 ecosystem SoCs (the RV-T0 platform). It is
 derived from **Nuclei SDK 0.9.0** and will keep syncing with upstream
 Nuclei SDK releases.
 
+.. note::
+
+   The t0-sdk version numbers are independent from the Nuclei SDK version
+   numbers; they are not in a one-to-one correspondence. For which Nuclei SDK
+   changes are included in a t0-sdk release, see the t0-sdk :ref:`changelog`.
+
 For the general Nuclei SDK usage, build system and conventions, please refer to
 the Nuclei SDK documentation. For the T0 chip itself (product overview,
 datasheet, user manual, evaluation board and advanced development guides),
