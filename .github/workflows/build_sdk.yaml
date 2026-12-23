@@ -1,0 +1,119 @@
+name: Build SDK
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build_sdk.yaml"
+      - "Build/**"
+      - "application/**"
+      - "Components/**"
+      - "NMSIS/**"
+      - "OS/**"
+      - "SoC/**"
+      - "tools/**"
+      - "soc_test_cases/**"
+      - "test/**"
+  pull_request:
+    paths:
+      - ".github/workflows/build_sdk.yaml"
+      - "Build/**"
+      - "application/**"
+      - "Components/**"
+      - "NMSIS/**"
+      - "OS/**"
+      - "SoC/**"
+      - "tools/**"
+      - "soc_test_cases/**"
+      - "test/**"
+
+jobs:
+  check_npk:
+    name: Check npk.yml
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Check npk.yml
+      run: |
+        echo "Validate and check npk.yml in this folder"
+        python3 tools/scripts/nsdk_cli/check_npk.py -d .
+        echo "npk.yml in this folder all PASS"
+
+  build:
+    name: Build SDK (${{ matrix.hwcfg }})
+    runs-on: ubuntu-22.04
+    needs: check_npk
+    strategy:
+      fail-fast: false
+      matrix:
+        hwcfg:
+          - hw_t0_core0
+          - hw_t0_cluster1_core0
+          - hw_t0_cluster1_core1
+          - hw_t0_cluster2_core0
+          - hw_t0_cluster2_core1
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Caching tools
+      uses: actions/cache@v6
+      with:
+        path: |
+          prebuilt_tools/*.tar.bz2
+          prebuilt_tools/*.zip
+          prebuilt_tools/*.tar.gz
+        key: build
+
+    - name: Prepare Tools for Ubuntu
+      run: |
+          sudo apt-get -q update
+          sudo apt install -yq python3 python3-pip unzip libz-dev libssl-dev libglib2.0-dev libfdt-dev libpixman-1-dev zlib1g-dev libncursesw5-dev libncursesw5 libgmp-dev libmpfr-dev libmpc-dev
+          sudo python3 -m pip install -q --upgrade pip
+          pip3 install -q -r tools/scripts/requirements.txt
+          mkdir -p prebuilt_tools
+          export TOOLVER=2026.10
+          cd prebuilt_tools
+          echo "Prepare Nuclei Toolchain......"
+          toolzip=nuclei_riscv_newlibc_prebuilt_linux64_${TOOLVER}.tar.bz2
+          if [ ! -e $toolzip ] ; then
+            echo "Download Nuclei toolchain now!"
+            wget --progress=dot:giga --no-check-certificate https://download.nucleisys.com/upload/files/toolchain/gcc/$toolzip
+            ls -lh $toolzip
+            md5sum $toolzip
+          fi
+          tar -xjf $toolzip
+          echo "Check gcc version"
+          ./gcc/bin/riscv64-unknown-elf-gcc -v
+          cd ..
+          echo "NUCLEI_TOOL_ROOT=$(pwd)/prebuilt_tools" > setup_config.sh
+
+    - name: Generate TFLM model arrays
+      run: |
+        python3 Components/tflm/scripts/gen_model_arrays.py
+
+    - name: Build SDK for ${{ matrix.hwcfg }}
+      run: |
+        echo "Setup build environment"
+        source setup.sh
+        export APPCFG=tools/scripts/nsdk_cli/configs/t0/app.json
+        export HWCFG=tools/scripts/nsdk_cli/configs/t0/${{ matrix.hwcfg }}.json
+        export LOGDIR=logs/${{ matrix.hwcfg }}
+        python3 tools/scripts/nsdk_cli/nsdk_bench.py --appcfg $APPCFG --hwcfg $HWCFG --parallel="-j" --logdir $LOGDIR
+
+    - name: Upload Build Log for ${{ matrix.hwcfg }}
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: build_${{ matrix.hwcfg }}
+        path: |
+          logs/*
+
