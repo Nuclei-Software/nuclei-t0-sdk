@@ -19,7 +19,7 @@ import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from sphinx.application import Sphinx
 
@@ -39,11 +39,36 @@ _TAG_RE = re.compile(r"^@(\w+)\b\s*(.*)$")
 _DOC_BLOCK_RE = re.compile(r"/\*(?:\*|!)(?!<)[\s\S]*?\*/")
 
 
+# One documented parameter: ``(name, description, options)``.
+# ``options`` holds ``@arg`` entries of a Doxygen ``@param``. Each entry is a
+# single-line (text, description) pair, e.g.
+#   @param  sel Choose sensor
+#     @arg MODE_A: sensor A
+#     @arg MODE_B: sensor B
+ParamInfo = NamedTuple("ParamInfo", [("name", str), ("desc", str),
+                                     ("options", List[Tuple[str, str]])])
+# One @retval entry: (value, description).
+RetvalInfo = Tuple[str, str]
+# ``(value, description)`` item of the bulleted lists shown for ``@arg``.
+ArgItem = Tuple[str, str]
+
+
+def _split_arg_entry(text: str) -> ArgItem:
+    """Split a Doxygen @arg body into a (value, description) pair."""
+    m = re.match(r"^(\S+?)\s*:\s*(.*)$", text)
+    if m:
+        return m.group(1), m.group(2).strip()
+    parts = text.split(None, 1)
+    if len(parts) == 2:
+        return parts[0], parts[1].strip()
+    return text.strip(), ""
+
+
 @dataclass
 class DocInfo:
     brief: str = ""
     details: str = ""
-    params: List[Tuple[str, str]] = field(default_factory=list)
+    params: List[ParamInfo] = field(default_factory=list)
     returns: str = ""
     retvals: List[Tuple[str, str]] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
@@ -65,9 +90,10 @@ def _parse_doc_block(block: str) -> DocInfo:
     detail_parts: List[str] = []
     return_parts: List[str] = []
     notes_parts: List[List[str]] = []
-    params_out: List[List[str]] = []
+    params_out: List[List[object]] = []   # [name, desc_parts, options]
     current_kind = "details"
     active_param = False
+    active_option = False
 
     for raw_line in lines:
         line = raw_line.strip()
@@ -106,17 +132,22 @@ def _parse_doc_block(block: str) -> DocInfo:
                     parts = rest.split()
                     name = parts[0] if parts else ""
                     desc = rest[len(name):].strip()
-                params_out.append([name, desc])
+                if desc.startswith(":"):
+                    desc = desc[1:].strip()
+                params_out.append([name, desc, []])
                 current_kind = "param"
                 active_param = True
+                active_option = False
             elif tag == "arg":
                 if current_kind == "param" and params_out:
-                    params_out[-1][1] = _join_lines([params_out[-1][1], rest])
+                    if rest:
+                        params_out[-1][2].append(_split_arg_entry(rest))
+                        active_option = True
                 elif current_kind == "note" and notes_parts:
                     notes_parts[-1].append(rest)
                 elif current_kind == "return":
                     return_parts.append(rest)
-                else:
+                elif current_kind != "param":
                     detail_parts.append(rest)
             elif tag == "return":
                 current_kind = "return"
@@ -150,7 +181,11 @@ def _parse_doc_block(block: str) -> DocInfo:
             if current_kind == "brief":
                 brief_parts.append(line)
             elif current_kind == "param" and active_param and params_out:
-                params_out[-1][1] = _join_lines([params_out[-1][1], line])
+                if active_option and params_out[-1][2]:
+                    opt = params_out[-1][2][-1]
+                    params_out[-1][2][-1] = (opt[0], _join_lines([opt[1], line]))
+                else:
+                    params_out[-1][1] = _join_lines([params_out[-1][1], line])
             elif current_kind == "return":
                 return_parts.append(line)
             elif current_kind == "retval" and info.retvals:
@@ -160,7 +195,11 @@ def _parse_doc_block(block: str) -> DocInfo:
             else:
                 detail_parts.append(line)
 
-    info.params = [(n, _clean_text(d)) for n, d in params_out]
+    info.params = [
+        ParamInfo(n, _clean_text(d), [(_clean_text(v), _clean_text(desc))
+                                      for v, desc in opts])
+        for n, d, opts in params_out
+    ]
     info.brief = _clean_text(_join_lines(brief_parts))
     info.details = _clean_text(_join_lines(detail_parts))
     info.returns = _clean_text(_join_lines(return_parts))
@@ -961,11 +1000,19 @@ def _render_function_rst(fn: FunctionInfo) -> List[str]:
             lines.append(f"   {_esc(doc.details)}")
         if doc.params:
             lines.extend(["", "   **Parameters**", ""])
-            for name, desc in doc.params:
-                if desc:
-                    lines.append(f"   * {_code(name)} -- {_esc(desc)}")
+            for param in doc.params:
+                if param.desc:
+                    lines.append(f"   * {_code(param.name)} -- {_esc(param.desc)}")
                 else:
-                    lines.append(f"   * {_code(name)}")
+                    lines.append(f"   * {_code(param.name)}")
+                if param.options:
+                    lines.append("")
+                    for opt_val, opt_desc in param.options:
+                        if opt_desc:
+                            lines.append(f"     * {_code(opt_val)} -- {_esc(opt_desc)}")
+                        else:
+                            lines.append(f"     * {_code(opt_val)}")
+                    lines.append("")
         if doc.returns or doc.retvals:
             lines.extend(["", "   **Returns**", ""])
             if doc.returns:
@@ -1332,8 +1379,10 @@ def write_api_pdf(sdk_base: Path, out_pdf: Path, soc: str = "t0_core0") -> None:
                     body(doc.details, indent=3, size=8.5)
                 if doc.params:
                     body("Parameters:", indent=3, bold=True, size=8)
-                    for name, desc in doc.params:
-                        bullet(name, desc, indent=5)
+                    for param in doc.params:
+                        bullet(param.name, param.desc, indent=5)
+                        for opt_val, opt_desc in param.options:
+                            bullet(opt_val, opt_desc, indent=10)
                 if doc.returns or doc.retvals:
                     body("Returns:", indent=3, bold=True, size=8)
                     if doc.returns:
