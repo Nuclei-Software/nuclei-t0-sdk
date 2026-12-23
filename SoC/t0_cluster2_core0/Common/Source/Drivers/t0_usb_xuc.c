@@ -1,5 +1,5 @@
 /**
- * @file    p0_usb_xuc.c
+ * @file    t0_usb_xuc.c
  * @brief   This file provides the XUC USB controller low level access functions
  */
 #include "t0_xuc.h"
@@ -690,7 +690,7 @@ static void usb_otg_set_role(XUC_TypeDef *xuc, USB_OTG_ModeTypeDef mode)
 }
 
 /**
- * @brief       Inside USB 1.1 PHY initialization (p0_internal_phy_init + set_mode)
+ * @brief       Inside USB 1.1 PHY initialization (t0_internal_phy_init + set_mode)
  * @param xuc  Pointer to the USB XUC controller register structure
  * @param mode Work mode: HOST / DEVICE / DRD
  * @note        The inside PHY only runs at full speed, HS_ENAB stays 0; the OTG
@@ -739,7 +739,7 @@ static void usb_inner_phy_init(XUC_TypeDef *xuc, USB_OTG_ModeTypeDef mode)
 }
 
 /**
- * @brief       Outside ULPI (USB 2.0) PHY initialization (p0_ulpi_phy_init + set_mode)
+ * @brief       Outside ULPI (USB 2.0) PHY initialization (t0_ulpi_phy_init + set_mode)
  * @param xuc  Pointer to the USB XUC controller register structure
  * @param mode Work mode: HOST / DEVICE / DRD
  * @note        The outside PHY is high speed capable, HS_ENAB always stays set.
@@ -785,7 +785,7 @@ static void usb_ulpi_phy_init(XUC_TypeDef *xuc, USB_OTG_ModeTypeDef mode)
 }
 
 /**
- * @brief       Standalone USB TOP PHY initialization (p0_usb_top_phy_init + set_mode)
+ * @brief       Standalone USB TOP PHY initialization (t0_usb_top_phy_init + set_mode)
  * @param xuc  Pointer to the USB XUC controller register structure
  * @param mode Work mode: HOST / DEVICE / DRD
  * @note        The PHY analog parameters (CFG2/CFG4) of USB_TOP0_CFG_PHY are
@@ -846,8 +846,8 @@ static void usb_top_phy_init(XUC_TypeDef *xuc, USB_OTG_ModeTypeDef mode)
  * @param xuc   Pointer to the USB XUC controller register structure
  * @param cfg   Pointer to the USB configuration structure (usb_cfg_t), which
  *              carries the work mode (host/device) and the PHY type
- * @note        Register programming follows Linux drivers/usb/xuc/p0_phy.c
- *              (init + set_mode) and p0.c p0_xuc_init(): PHY init first, then
+ * @note        Register programming follows Linux drivers/usb/xuc/t0_phy.c
+ *              (init + set_mode) and t0.c t0_xuc_init(): PHY init first, then
  *              the controller-side packet interval / endpoint interrupt mask,
  *              device connect detection time and control endpoint 0. The bus
  *              speed is decided by the PHY type and role, cfg->speed is not
@@ -888,7 +888,7 @@ void usb_init(XUC_TypeDef *xuc, usb_cfg_t *cfg)
     usb_activate_ep(xuc, 0, USB_EP_IN_OUT, 0x40, 0, USB_EP_MODE_CTRL);
 
     /*
-     * Soft connect (pull-up D+). The Linux p0_phy.c set_mode(DEVICE) leaves
+     * Soft connect (pull-up D+). The Linux t0_phy.c set_mode(DEVICE) leaves
      * SOFT_CON=0 (soft disconnect) and relies on the controller start path to
      * raise it later; the bare-metal port has no separate start step, so do it
      * here (equivalent to the old usb_phy_init() tail). Without it the device
