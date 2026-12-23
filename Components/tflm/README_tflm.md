@@ -40,6 +40,55 @@ example overflows `ilm`), so DDR must be initialized before running the examples
 `gcc_<soc>_ddr.ld`. Pass `SOC=` or `CORE=` on the make command line to override the
 defaults, e.g. `make SOC=t0_cluster1_core0 CORE=ux900fd STDCLIB=newlib_full DOWNLOAD=ddr clean all`.
 
+## Generated model arrays
+
+The C model arrays below are generated from the `.tflite` files by `xxd -i` and are
+**not** stored in git (they exceed GitHub's file size limit), so they must be
+generated once after checkout before building or importing these examples:
+
+- `examples/resnet50v2/src/resnet50_v2_224_int8.cc`
+- `examples/tiny_yolo_v2/src/tiny_yolo_v2_224_int8.cc`
+
+Run the helper script (it checks `xxd` exists, skips files that already exist and
+prints the exact `xxd -i` command for each model):
+
+```shell
+python3 Components/tflm/scripts/gen_model_arrays.py
+# use --force to regenerate, --dry-run to only show the commands
+```
+
+The same commands can be run manually:
+
+```shell
+cd Components/tflm/examples/resnet50v2/src
+xxd -i ../pretrained_models/resnet50_v2_224_int8.tflite > resnet50_v2_224_int8.cc
+
+cd Components/tflm/examples/tiny_yolo_v2/src
+xxd -i ../pretrained_models/coco_2017_person/tiny_yolo_v2_224_int8.tflite > tiny_yolo_v2_224_int8.cc
+```
+
+The generated `.cc` files are listed in `Components/tflm/.gitignore` so they do not
+show up as untracked changes. The corresponding `.h` headers are tracked in git.
+If these files are missing when importing `app-t0_sdk_tflm_resnet50v2` or
+`app-t0_sdk_tflm_tiny_yolo_v2` in Nuclei Studio NPK, run the commands above first.
+
+### Adding a new model example (model array > 100MB)
+
+GitHub rejects any single file larger than 100 MB (and warns above 50 MB). If you add
+a new example whose generated `xxd -i` `.cc` array exceeds 100 MB (or 50 MB), do **not**
+commit that `.cc` file:
+
+1. Add the generated `.cc` path to `Components/tflm/.gitignore`.
+2. Add the model `.tflite` (tracked in `pretrained_models/`) and its `.h` header
+   (tracked in git) to the example.
+3. Add the `.tflite` -> `.cc` pair to `MODEL_ARRAYS` in
+   `Components/tflm/scripts/gen_model_arrays.py`, so it is generated automatically
+   (and the CI build step runs the script before building).
+4. Check the tracked file size before committing:
+   `git ls-files | xargs du -b | sort -nr | head` or
+   `find . -path ./.git -prune -o -size +50M -print`; keep any `> 50MB` generated
+   array out of git.
+
 ## Use TFLM in Terminal
 
 ### 1. Setup tools and environment
@@ -52,6 +101,10 @@ and GNU Make. `setup.sh` / `setup.bat` sets up `NUCLEI_TOOL_ROOT` from your own
 `setup_config.sh` / `setup_config.bat`. See the top-level `README.md` for details.
 
 ### 2. Build an example
+
+> Before building, run `python3 Components/tflm/scripts/gen_model_arrays.py` to
+> generate the model `.cc` arrays that are not stored in git (see
+> "Generated model arrays" above).
 
 The model examples live in `Components/tflm/examples/<name>` (for most examples the
 `Makefile` is in the `src/` subdirectory; `face_recognition`, `gesture-detection`,
@@ -161,25 +214,3 @@ The available examples are under `Components/tflm/examples/`:
 `mnist_lstm_int16`, `mobilenetv1`, `mobilenetv2`, `resnet50v2`, `resnetv1`,
 `st_yolo_lc_v1`, `st_yolo_x`, `tiny_yolo_v2`, `yoloface-50k`,
 `yolov5_digital_recognition`, `yolov5_lprnet`, `yolov8n`, `yolov8n_fused`.
-
-## Generated model arrays
-
-The C model arrays below are generated from the `.tflite` files by `xxd -i` and are
-**not** stored in git (they exceed GitHub's file size limit), so they must be
-generated once after checkout before building or importing these examples:
-
-- `examples/resnet50v2/src/resnet50_v2_224_int8.cc`
-- `examples/tiny_yolo_v2/src/tiny_yolo_v2_224_int8.cc`
-
-```shell
-cd Components/tflm/examples/resnet50v2/src
-xxd -i ../pretrained_models/resnet50_v2_224_int8.tflite > resnet50_v2_224_int8.cc
-
-cd Components/tflm/examples/tiny_yolo_v2/src
-xxd -i ../pretrained_models/coco_2017_person/tiny_yolo_v2_224_int8.tflite > tiny_yolo_v2_224_int8.cc
-```
-
-The generated `.cc` files are listed in `Components/tflm/.gitignore` so they do not
-show up as untracked changes. The corresponding `.h` headers are tracked in git.
-If these files are missing when importing `app-t0_sdk_tflm_resnet50v2` or
-`app-t0_sdk_tflm_tiny_yolo_v2` in Nuclei Studio NPK, run the commands above first.
