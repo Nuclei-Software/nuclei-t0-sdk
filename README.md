@@ -1,5 +1,7 @@
 # T0 Software Development Kit
 
+[![Build SDK](https://github.com/Nuclei-Software/nuclei-t0-sdk/workflows/Build%20SDK/badge.svg)](https://github.com/Nuclei-Software/nuclei-t0-sdk/actions?query=workflow%3A%22Build+SDK%22)
+
 **T0 Software Development Kit(t0-sdk)** is developed for developing and evaluating software on the T0 series chip.
 
 This SDK is built based on the **NMSIS** framework. Users can access all the APIs provided by **NMSIS**, and also the on-chip peripheral access APIs provided by t0-sdk, such as GPIO, UART, SPI and I2C etc.
