@@ -56,6 +56,13 @@ html_theme_options = {
     'navigation_depth': 6
 }
 
+# -- Options for LaTeX/PDF output --------------------------------------------
+
+latex_engine = 'pdflatex'
+latex_toplevel_sectioning = 'chapter'
+latex_show_pagerefs = True
+latex_show_urls = 'footnote'
+
 # -- Extension configuration -------------------------------------------------
 
 # Generate the driver API reference from Doxygen comments in the SoC driver

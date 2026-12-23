@@ -122,7 +122,7 @@ $NUCLEI_SDK_ROOT
 
 * **doc**
 
-  Sphinx API reference source and build scripts. Run `make html` in *doc/* to build the driver API HTML pages, or `make api_pdf` to generate the API PDF.
+  Sphinx API reference source and build scripts. Run `make html` in *doc/* to build the driver API HTML pages, or `make latexpdf` to generate the API PDF (`make api_pdf` generates a standalone fpdf2-based PDF).
 
 * **NMSIS**
 
@@ -273,7 +273,7 @@ Build the API PDF with:
 
 ~~~shell
 cd doc
-make api_pdf
+make latexpdf
 ~~~
 
-The PDF is written to *doc/build/t0-sdk_api_reference.pdf*.
+The PDF is written to *doc/build/latex/*.pdf*.

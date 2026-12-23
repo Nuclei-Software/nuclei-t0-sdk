@@ -83,8 +83,8 @@ build_doc:
     - cd doc
     - make clean
     - make all
-    - make api_pdf
-    - cp build/t0-sdk_api_reference.pdf build/html/
+    - make latexpdf
+    - cp build/latex/*.pdf build/html/
   artifacts:
     when: always
     name: "t0_sdk_doc-job${CI_JOB_ID}-${CI_COMMIT_SHA::8}"
