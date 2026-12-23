@@ -94,3 +94,26 @@ build_doc:
     paths:
       - doc/build/html
     expire_in: 2 day
+
+deploy_website:
+  stage: doc
+  interruptible: true
+  retry: 1
+  needs:
+    - job: build_doc
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - doc/**/*
+        - .gitlab-ci.yml
+  script:
+    - echo "Deploy documentation to $FTPSERVER"
+    - test -n "$FTPUSER"
+    - test -n "$FTPPWD"
+    - test -n "$FTPSERVER"
+    - ./.ci/ftp_deploy.sh $FTPUSER $FTPPWD $FTPSERVER doc/build/html nuclei-t0-sdk
+    - echo "see outside html here https://doc.nucleisys.com/nuclei-t0-sdk/index.html"
+  tags:
+    - env::native
+    - host::whss9
