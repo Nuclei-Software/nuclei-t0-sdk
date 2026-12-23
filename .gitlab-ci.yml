@@ -24,6 +24,7 @@ default:
 
 stages:
   - build
+  - doc
 
 sdk_check_npk:
   stage: build
@@ -65,4 +66,28 @@ build_t0:
     name: "t0_sdk_logs-job${CI_JOB_ID}-${CI_COMMIT_SHA::8}"
     paths:
       - logs
+    expire_in: 2 day
+
+build_doc:
+  stage: doc
+  interruptible: true
+  needs: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - changes:
+        - doc/**/*
+        - .gitlab-ci.yml
+  script:
+  #  - python3 -m pip install -q -r doc/requirements.txt
+    - cd doc
+    - make clean
+    - make all
+    - make api_pdf
+    - cp build/t0-sdk_api_reference.pdf build/html/
+  artifacts:
+    when: always
+    name: "t0_sdk_doc-job${CI_JOB_ID}-${CI_COMMIT_SHA::8}"
+    paths:
+      - doc/build
     expire_in: 2 day
