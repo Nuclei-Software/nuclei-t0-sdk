@@ -107,15 +107,11 @@ jobs:
           cd ..
           echo "NUCLEI_TOOL_ROOT=$(pwd)/prebuilt_tools" > setup_config.sh
 
-    - name: Generate TFLM model arrays
-      run: |
-        python3 Components/tflm/scripts/gen_model_arrays.py
-
     - name: Build SDK for ${{ matrix.hwcfg }}
       run: |
         echo "Setup build environment"
         source setup.sh
-        export APPCFG=tools/scripts/nsdk_cli/configs/t0/app.json
+        export APPCFG=tools/scripts/nsdk_cli/configs/t0/app_no_tflm.json
         export HWCFG=tools/scripts/nsdk_cli/configs/t0/${{ matrix.hwcfg }}.json
         export LOGDIR=logs/${{ matrix.hwcfg }}
         python3 tools/scripts/nsdk_cli/nsdk_bench.py --appcfg $APPCFG --hwcfg $HWCFG --parallel="-j4" --logdir $LOGDIR

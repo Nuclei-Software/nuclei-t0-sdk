@@ -1,0 +1,33 @@
+{
+    "run_config": {
+        "target": "hardware",
+        "hardware": {
+            "baudrate": 115200,
+            "timeout": 60
+        },
+        "qemu": {
+            "qemu32": "qemu-system-riscv32",
+            "qemu64": "qemu-system-riscv64",
+            "timeout": 60
+        }
+    },
+    "parallel": "-j",
+    "build_target": "clean all",
+    "build_config": {
+        "BOARD": "t0_eval",
+        "DOWNLOAD": "ddr"
+    },
+    "checks": {
+        "PASS": [],
+        "FAIL": [
+            "MEPC",
+            "SEPC"
+        ]
+    },
+    "appdirs": [
+        "application"
+    ],
+    "appdirs_ignore": [
+        "Components/LWIP/test/fuzz"
+    ]
+}
