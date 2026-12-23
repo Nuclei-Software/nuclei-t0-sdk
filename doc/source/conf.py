@@ -66,10 +66,12 @@ latex_show_urls = 'footnote'
 # -- Extension configuration -------------------------------------------------
 
 # Generate the driver API reference from Doxygen comments in the SoC driver
-# sources. Defaults to t0_core0; override with the T0_DOC_API_SOC environment
-# variable to document another SoC configuration.
+# sources. By default every SoC directory under SoC/ is documented; set
+# T0_DOC_API_SOCS=<soc>[,<soc>] to restrict the generated chapters.
 driver_api_sdk_base = T0_SDK_BASE
-driver_api_soc = os.environ.get('T0_DOC_API_SOC', 't0_core0')
+_t0_doc_api_socs = os.environ.get('T0_DOC_API_SOCS', '').strip()
+driver_api_socs = [s for s in _t0_doc_api_socs.split(',') if s.strip()] or None
+driver_api_soc = os.environ.get('T0_DOC_API_SOC', '')
 
 
 def setup(app):

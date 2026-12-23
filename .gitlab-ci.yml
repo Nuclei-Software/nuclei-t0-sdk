@@ -89,5 +89,5 @@ build_doc:
     when: always
     name: "t0_sdk_doc-job${CI_JOB_ID}-${CI_COMMIT_SHA::8}"
     paths:
-      - doc/build
+      - doc/build/html
     expire_in: 2 day

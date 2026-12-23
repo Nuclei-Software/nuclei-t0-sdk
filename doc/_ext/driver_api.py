@@ -1026,17 +1026,30 @@ def _render_macro_rst(m: MacroInfo) -> List[str]:
     return lines
 
 
-def write_api_rst(sdk_base: Path, out_dir: Path, soc: str = "t0_core0") -> List[ModuleInfo]:
+def discover_socs(sdk_base: Path) -> List[str]:
+    """Return all SoC directories that provide driver sources/headers."""
+    soc_root = sdk_base / "SoC"
+    if not soc_root.is_dir():
+        return []
+    socs = []
+    for d in sorted(soc_root.iterdir()):
+        if not d.is_dir():
+            continue
+        if (d / "Common" / "Source" / "Drivers").is_dir() and (d / "Common" / "Include").is_dir():
+            socs.append(d.name)
+    return socs
+
+
+def _write_soc_rst(sdk_base: Path, out_dir: Path, soc: str) -> List[ModuleInfo]:
     modules = collect_api_modules(sdk_base, soc)
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    soc_dir = out_dir / soc
+    soc_dir.mkdir(parents=True, exist_ok=True)
 
     index_lines = [
-        ".. _driver_api:",
+        f".. _driver_api_{soc}:",
         "",
-        "Driver API Reference",
-        "====================",
+        f"{soc} Driver API",
+        "=" * (len(soc) + len(" Driver API")),
         "",
         "This chapter is generated automatically by ``doc/_ext/driver_api.py`` from",
         "the Doxygen comments in the SDK driver header and source files.",
@@ -1046,8 +1059,7 @@ def write_api_rst(sdk_base: Path, out_dir: Path, soc: str = "t0_core0") -> List[
         "",
         "Each page lists the documented macros, data types and functions of one",
         "driver module. To document another SoC configuration, set the Sphinx",
-        "option ``driver_api_soc`` (default ``t0_core0``), or run ``make`` with",
-        "``T0_DOC_API_SOC=<soc>``.",
+        "option ``driver_api_socs``, or run ``make`` with ``T0_DOC_API_SOCS=<soc>``.",
         "",
         ".. toctree::",
         "   :maxdepth: 1",
@@ -1055,9 +1067,10 @@ def write_api_rst(sdk_base: Path, out_dir: Path, soc: str = "t0_core0") -> List[
     ]
 
     for mod in modules:
-        page = out_dir / f"{mod.name}.rst"
+        page = soc_dir / f"{mod.name}.rst"
+        label = re.sub(r"\W", "_", mod.name)
         lines = [
-            ".. _driver_api_" + re.sub(r"\W", "_", mod.name) + ":",
+            f".. _driver_api_{soc}_{label}:",
             "",
             mod.name,
             "=" * len(mod.name),
@@ -1085,8 +1098,53 @@ def write_api_rst(sdk_base: Path, out_dir: Path, soc: str = "t0_core0") -> List[
         page.write_text("\n".join(lines) + "\n", encoding="utf-8")
         index_lines.append(f"   {mod.name}")
 
-    (out_dir / "index.rst").write_text("\n".join(index_lines) + "\n", encoding="utf-8")
+    (soc_dir / "index.rst").write_text("\n".join(index_lines) + "\n", encoding="utf-8")
     return modules
+
+
+def write_api_rst(sdk_base: Path, out_dir: Path, soc: Optional[str] = None) -> Dict[str, List[ModuleInfo]]:
+    """Generate driver API RST pages.
+
+    When *soc* is ``None`` (or ``"all"``), every SoC under ``SoC/`` is
+    documented in its own subdirectory and listed on the top-level index.
+    When *soc* is a specific SoC name, only that SoC is documented.
+    """
+    if soc is None or soc == "all":
+        socs = discover_socs(sdk_base)
+    else:
+        socs = [soc]
+
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    result: Dict[str, List[ModuleInfo]] = {}
+    index_lines = [
+        ".. _driver_api:",
+        "",
+        "Driver API Reference",
+        "====================",
+        "",
+        "This chapter is generated automatically by ``doc/_ext/driver_api.py`` from",
+        "the Doxygen comments in the SDK driver header and source files.",
+        "",
+        "The reference below covers every SoC shipped in ``SoC/``:",
+        "",
+    ]
+    for s in socs:
+        index_lines.append(f"* ``{s}``")
+    index_lines += [
+        "",
+        ".. toctree::",
+        "   :maxdepth: 1",
+        "",
+    ]
+    for s in socs:
+        result[s] = _write_soc_rst(sdk_base, Path(str(out_dir)), s)
+        index_lines.append(f"   {s}/index")
+
+    (out_dir / "index.rst").write_text("\n".join(index_lines) + "\n", encoding="utf-8")
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1275,16 +1333,23 @@ def write_api_pdf(sdk_base: Path, out_pdf: Path, soc: str = "t0_core0") -> None:
 
 def _sync_api(app: Sphinx) -> None:
     sdk_base = Path(app.config.driver_api_sdk_base).resolve()
-    soc = app.config.driver_api_soc
+    socs = app.config.driver_api_socs
+    if socs is None:
+        soc = app.config.driver_api_soc
+        socs = [s for s in soc.split(",") if s.strip()] if soc else None
     out_dir = Path(app.srcdir).resolve() / "api"
     try:
-        write_api_rst(sdk_base, out_dir, soc)
+        if socs and len(socs) == 1:
+            write_api_rst(sdk_base, out_dir, socs[0])
+        else:
+            write_api_rst(sdk_base, out_dir, None)
     except FileNotFoundError as exc:
         app.warn(str(exc))
 
 
 def setup(app: Sphinx) -> Dict[str, object]:
     app.add_config_value("driver_api_sdk_base", "", "env")
+    app.add_config_value("driver_api_socs", None, "env")
     app.add_config_value("driver_api_soc", "t0_core0", "env")
     app.connect("builder-inited", _sync_api)
     return {
@@ -1298,7 +1363,7 @@ def _cli() -> None:
     parser = argparse.ArgumentParser(description="Generate driver API documentation")
     parser.add_argument("--pdf", metavar="OUTPUT.pdf", help="generate the API PDF")
     parser.add_argument("--rst", metavar="OUTPUT_DIR", help="generate API RST pages")
-    parser.add_argument("--soc", default="t0_core0", help="SoC configuration (default: t0_core0)")
+    parser.add_argument("--soc", default=None, help="SoC configuration (default: all SoCs under SoC/)")
     parser.add_argument("--sdk-base", default=None, help="SDK root (default: inferred from script path)")
     args = parser.parse_args()
     script_dir = Path(__file__).resolve().parent
@@ -1308,7 +1373,8 @@ def _cli() -> None:
     if args.rst:
         write_api_rst(sdk_base, Path(args.rst).resolve(), args.soc)
     if args.pdf:
-        write_api_pdf(sdk_base, Path(args.pdf).resolve(), args.soc)
+        pdf_soc = args.soc or (discover_socs(sdk_base) or ["t0_core0"])[0]
+        write_api_pdf(sdk_base, Path(args.pdf).resolve(), pdf_soc)
 
 
 if __name__ == "__main__":
