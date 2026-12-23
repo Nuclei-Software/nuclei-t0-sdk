@@ -1,0 +1,17 @@
+{
+    "build_config": {
+        "SOC": "t0_core0",
+        "CORE": "n300fd",
+        "BOARD": "t0_eval",
+        "DOWNLOAD": "ddr"
+    },
+    "appdirs": [
+        "soc_test_cases/t0_core0"
+    ],
+    "appdirs_ignore": [
+        "application/baremetal/smphello",
+        "application/freertos/smpdemo",
+        "application/threadx/smpdemo",
+        "application/baremetal/demo_cidu"
+    ]
+}

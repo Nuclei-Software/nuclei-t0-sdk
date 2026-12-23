@@ -1,0 +1,11 @@
+{
+    "build_config": {
+        "SOC": "t0_cluster1_core0",
+        "CORE": "ux900fd",
+        "BOARD": "t0_eval",
+        "DOWNLOAD": "ddr"
+    },
+    "appdirs": [
+        "soc_test_cases/t0_cluster1_core0"
+    ]
+}
