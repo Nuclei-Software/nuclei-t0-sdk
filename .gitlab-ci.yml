@@ -55,3 +55,12 @@ build_t0:
     paths:
       - logs
     expire_in: 2 day
+
+sdk_check_npk:
+  stage: build
+  interruptible: true
+  needs: []
+  script:
+    - echo "Validate and check npk.yml in this folder"
+    - python3 tools/scripts/nsdk_cli/check_npk.py -d .
+    - echo "npk.yml in this folder all PASS"
