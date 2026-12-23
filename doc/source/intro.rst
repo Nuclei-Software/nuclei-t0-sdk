@@ -45,6 +45,28 @@ evaluation board:
 See the "Supported SoCs and Boards" table in the top-level ``README.md`` for
 details.
 
+Download Modes
+--------------
+
+Every SoC provides linker scripts for common ``DOWNLOAD`` modes under
+``SoC/<soc>/Board/t0_eval/Source/GCC/`` (``gcc_<soc>_<DOWNLOAD>.ld``):
+
+* ``ilm``: code is downloaded into ILM (on-chip instruction local memory) and
+  runs in place; available on ``t0_core0`` and ``t0_cluster2_*`` (not on
+  ``t0_cluster1_*``).
+* ``flashxip2``: the flash connected to SPI2 is used in Flash XIP mode, code is
+  downloaded into that flash and executes in place directly from flash.
+* ``flash2``: the flash connected to SPI2 is used; after power-on the code is
+  copied from flash to RAM (ILM) and executed there.
+* ``sram``: code is downloaded to and runs from the on-chip system SRAM.
+* ``ddr``: code is downloaded to and runs from DDR; the DDR controller must be
+  initialized first (see ``soc_test_cases/t0_core0/DDR_TOP/ddr_top0/``).
+
+``DOWNLOAD`` is just a name selecting ``gcc_<soc>_<DOWNLOAD>.ld``; what a mode
+actually does is determined by the linker script contents. The provided linker
+scripts can be adjusted for the actual board and application scenario; pass
+``DOWNLOAD=<name>`` (and a matching ``gcc_<soc>_<name>.ld``) to select your own.
+
 Contents
 --------
 
