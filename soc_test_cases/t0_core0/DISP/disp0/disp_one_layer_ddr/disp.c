@@ -328,7 +328,7 @@ void LCD_Init(uint32_t layernum)
 
     uint32_t *lut_buffer_layer1 = (uint32_t *)LAYER1_SRAM;
     for (uint32_t i = 0;i < 256;i++) {
-      lut_buffer_layer1[i] = palette_256_rgb888[i];
+      lut_buffer_layer1[i] = lyf_palette_256_rgb888_for_l8[i];
     }
     #endif
 

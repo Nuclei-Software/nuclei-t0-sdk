@@ -1,5 +1,4 @@
-TARGET = disp_two_layer_ddr
-
+TARGET = DISP_disp0_disp_one_layer
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .

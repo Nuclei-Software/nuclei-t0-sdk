@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_core0_disp_one_layer
+name: app-t0_sdk_t0_core0_DISP_disp0_disp_one_layer
 owner: nuclei
 version:
-description: t0_CORE0 disp_one_layer Test Case
+description: t0_CORE0 DISP_disp0_disp_one_layer Test Case
 type: app
 keywords:
   - app
