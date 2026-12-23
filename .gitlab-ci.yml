@@ -115,5 +115,5 @@ deploy_website:
     - ./.ci/ftp_deploy.sh $FTPUSER $FTPPWD $FTPSERVER doc/build/html nuclei-t0-sdk
     - echo "see outside html here https://doc.nucleisys.com/nuclei-t0-sdk/index.html"
   tags:
-    - env::native
+    - env::shell
     - host::whss9
