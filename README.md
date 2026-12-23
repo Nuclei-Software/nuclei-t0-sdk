@@ -28,7 +28,13 @@ driver API reference:
 
 ## Quick Start
 
-### 1. Prepare the toolchain environment
+### 1. Get the source code
+
+~~~shell
+git clone https://github.com/Nuclei-Software/nuclei-t0-sdk.git
+~~~
+
+### 2. Prepare the toolchain environment
 
 Requirement: [Nuclei Studio >= 2026.10](https://nucleisys.com/download.php)
 (which includes the matched Nuclei RISC-V Toolchain >= 2026.10, QEMU and
@@ -50,29 +56,31 @@ source setup.sh
 On Windows, use `setup.bat` / `setup.ps1` with `setup_config.bat` /
 `setup_config.ps1`.
 
-### 2. Build an application
+### 3. Build an application
 
 ~~~shell
 cd application/baremetal/helloworld
-make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm clean all
+make SOC=t0_core0 DOWNLOAD=ilm clean all
 ~~~
 
 Or build from the SDK root without changing directory:
 
 ~~~shell
-make PROGRAM=application/baremetal/helloworld SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm clean all
+make PROGRAM=application/baremetal/helloworld SOC=t0_core0 DOWNLOAD=ilm clean all
 ~~~
 
-Pass `V=1` for verbose build output. When changing `SOC`, `CORE` or `DOWNLOAD`,
-run `make clean` first.
+Selecting a `SOC` automatically uses its default `CORE` and `BOARD` (e.g.
+`t0_core0` defaults to `CORE=n300fd` and `BOARD=t0_eval`), so they usually do
+not need to be passed explicitly. Pass `V=1` for verbose build output. When
+changing `SOC`, `CORE` or `DOWNLOAD`, run `make clean` first.
 
-### 3. Run on the board
+### 4. Run on the board
 
 ~~~shell
-make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm upload
+make SOC=t0_core0 DOWNLOAD=ilm upload
 # or start OpenOCD and GDB in separate terminals
-make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm run_openocd
-make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm run_gdb
+make SOC=t0_core0 DOWNLOAD=ilm run_openocd
+make SOC=t0_core0 DOWNLOAD=ilm run_gdb
 ~~~
 
 See the [T0 SDK Quickstart](https://doc.nucleisys.com/ecochip_t0/zh_CN/html/sdk/quickstart/index.html)

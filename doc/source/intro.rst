@@ -23,12 +23,39 @@ usage guide of the T0 SDK is also maintained there:
 * T0 documentation: https://doc.nucleisys.com/ecochip_t0
 * T0 SDK Quickstart (bare-metal and RTOS): https://doc.nucleisys.com/ecochip_t0/zh_CN/html/sdk/quickstart/index.html
 * Nuclei SDK documentation: https://doc.nucleisys.com/nuclei_sdk
+* T0-SDK source code (GitHub): https://github.com/Nuclei-Software/nuclei-t0-sdk
 * RV-T0 product page: https://rvmcu.com/product/t0.html
 * Nuclei SDK source: https://github.com/Nuclei-Software/nuclei-sdk
 
 This manual only gives a brief overview of the t0-sdk contents and the driver
 API reference; detailed bare-metal and RTOS usage instructions are maintained
 in the T0 online documentation above.
+
+Quick Start
+-----------
+
+To get started with t0-sdk on the T0 evaluation board, follow the
+`T0 SDK Quickstart <https://doc.nucleisys.com/ecochip_t0/zh_CN/html/sdk/quickstart/index.html>`_
+guide. In short:
+
+* Get the source code: clone the repository with
+  ``git clone https://github.com/Nuclei-Software/nuclei-t0-sdk.git``.
+* Prepare the environment: install Nuclei Studio >= 2026.10 (which bundles the
+  matching Nuclei RISC-V toolchain, QEMU and OpenOCD), create
+  ``setup_config.sh`` / ``setup_config.bat`` with ``NUCLEI_TOOL_ROOT`` and
+  source ``setup.sh`` / run ``setup.bat``.
+* Build an application, for example:
+  ``make SOC=t0_core0 DOWNLOAD=ilm clean all``
+  in ``application/baremetal/helloworld/``. Selecting ``SOC`` automatically
+  uses its default ``CORE`` and ``BOARD`` (``t0_core0`` defaults to
+  ``CORE=n300fd`` and ``BOARD=t0_eval``), so they do not need to be passed
+  explicitly.
+* Download and run it on the ``t0_eval`` board with ``make ... upload`` or
+  OpenOCD + GDB.
+
+See the top-level ``README.md`` for the full requirements and the
+`T0 SDK Quickstart <https://doc.nucleisys.com/ecochip_t0/zh_CN/html/sdk/quickstart/index.html>`_
+for the complete bare-metal and RTOS development flow.
 
 Target SoCs
 -----------
