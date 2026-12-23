@@ -27,8 +27,9 @@ ENTRY( _start )
 
 MEMORY
 {
-    rom (rxa!w) : ORIGIN = 0,               LENGTH = 128M
+    rom (rxa!w) : ORIGIN = 0,               LENGTH = 127M
     ram (wxa!r) : ORIGIN = 0x8000000,       LENGTH = 128M
+    noncacheable (wxa!r) : ORIGIN = 0x7F00000, LENGTH = 1M
 }
 
 REGION_ALIAS("ROM", rom)
@@ -206,6 +207,25 @@ SECTIONS
 
   PROVIDE( _end = . );
   PROVIDE( end = . );
+
+  /* 1M non-cacheable buffer area at the top of the 128M DDR low region (0x7F00000-0x8000000).
+   * Buffers placed here (__attribute__((section(".noncacheable")))) are not
+   * cached, so DMA/USB can access them without cache maintenance. The area is
+   * marked non-cacheable by the PMA configuration in the application code.
+   */
+  .noncacheable (NOLOAD) : ALIGN(64)
+  {
+    PROVIDE( __noncacheable_start__ = . );
+    *(.noncacheable .noncacheable.*)
+    . = ALIGN(64);
+    PROVIDE( __noncacheable_end__ = . );
+  } >noncacheable
+
+  /* Bounds of the whole noncacheable memory region, used by the application
+   * to program the PMA window (the section symbols above only cover the
+   * buffers actually placed here, not the full 1M region). */
+  __noncacheable_base = ORIGIN(noncacheable);
+  __noncacheable_size = LENGTH(noncacheable);
 
   /* Nuclei C Runtime Library requirements:
    * 1. heap need to be align at 16 bytes
