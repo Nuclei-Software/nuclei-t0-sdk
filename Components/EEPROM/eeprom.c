@@ -69,17 +69,9 @@ static EEPROM_StateTypedef eeprom_send_addr(I2C_TypeDef *i2cx, uint16_t address)
 {
     EEPROM_StateTypedef state;
 
-    state = i2c_write_done(i2cx, (uint8_t)(address & EEPROM_ADDR_MASK_L), EEPROM_TIMEOUT_VAL);
-    if (EEPROM_OK != state) {
-        return state;
-    }
-    state = eeprom_wait_status(i2cx, I2C_STATUS_NACK, RESET);
-    if (EEPROM_OK != state) {
-        return state;
-    }
-
 #if (EEPROM_ADDR_BYTES == 2)
-    state = i2c_write_done(i2cx, (uint8_t)((address & EEPROM_ADDR_MASK_H) >> 8), EEPROM_TIMEOUT_VAL);
+    /* Two-byte address devices receive the high address byte first. */
+    state = i2c_write_done(i2cx, (uint8_t)((address >> 8) & EEPROM_ADDR_MASK_H), EEPROM_TIMEOUT_VAL);
     if (EEPROM_OK != state) {
         return state;
     }
@@ -88,6 +80,15 @@ static EEPROM_StateTypedef eeprom_send_addr(I2C_TypeDef *i2cx, uint16_t address)
         return state;
     }
 #endif
+
+    state = i2c_write_done(i2cx, (uint8_t)(address & EEPROM_ADDR_MASK_L), EEPROM_TIMEOUT_VAL);
+    if (EEPROM_OK != state) {
+        return state;
+    }
+    state = eeprom_wait_status(i2cx, I2C_STATUS_NACK, RESET);
+    if (EEPROM_OK != state) {
+        return state;
+    }
 
     return EEPROM_OK;
 }

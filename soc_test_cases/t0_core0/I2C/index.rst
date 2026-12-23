@@ -11,6 +11,7 @@ Test cases in ``soc_test_cases/t0_core0/I2C``:
    i2c0/I2C_eeprom_int/readme
    i2c0/I2C_eeprom_padma/readme
    i2c0/I2C_eeprom_polling/readme
+   i2c0/I2C_eeprom_multipage/readme
    i2c1/I2C_master_packet_error_check_test/readme
    i2c1/I2C_master_padma_send_slave_padma_recv/readme
    i2c1/I2C_master_slave_transceive_autoend/readme

@@ -42,7 +42,7 @@ extern "C" {
  * 24LC04     4Kbit      1               16
  * 24LC08     8Kbit      1               16
  * 24LC16     16Kbit     1               16
- * 24LC32A    32Kbit     2               16
+ * 24LC32A    32Kbit     2               32
  * 24LC64     64Kbit     2               32
  * 24LC128    128Kbit    2               64
  * 24LC256    256Kbit    2               64
@@ -92,7 +92,7 @@ extern "C" {
 #else /* default: 24LC32A */
 #define EEPROM_CAPACITY_BYTES               (4096U)
 #define EEPROM_ADDR_BYTES                   (2U)
-#define EEPROM_PAGE_SIZE                    (16U)
+#define EEPROM_PAGE_SIZE                    (32U)
 #endif
 
 /* slave address of each block, the block bits extend the address range of the
