@@ -1052,10 +1052,10 @@ def _module_display_name(name: str) -> str:
     return name[3:] if name.startswith("t0_") else name
 
 
-def _github_link(path: str) -> str:
+def _github_link(path: str, kind: str = "blob") -> str:
     if not GITHUB_REPO_URL:
         return _code(path)
-    url = f"{GITHUB_REPO_URL.rstrip('/')}/blob/{GITHUB_BRANCH}/{path}"
+    url = f"{GITHUB_REPO_URL.rstrip('/')}/{kind}/{GITHUB_BRANCH}/{path}"
     return f"`{path} <{url}>`__"
 
 
@@ -1064,21 +1064,26 @@ def _write_soc_rst(sdk_base: Path, out_dir: Path, soc: str) -> List[ModuleInfo]:
     soc_dir = out_dir / soc
     soc_dir.mkdir(parents=True, exist_ok=True)
 
+    n_funcs = sum(len(m.functions) for m in modules)
+    n_types = sum(len(m.types) for m in modules)
+    n_macros = sum(len(m.macros) for m in modules)
+    src_dir = f"SoC/{soc}/Common/Source/Drivers"
+    inc_dir = f"SoC/{soc}/Common/Include"
+
     index_lines = [
         f".. _driver_api_{soc}:",
         "",
         f"{soc} Driver API",
         "=" * (len(soc) + len(" Driver API")),
         "",
-        "This chapter is generated automatically by ``doc/_ext/driver_api.py`` from",
-        "the Doxygen comments in the SDK driver header and source files.",
+        f"Driver API reference for the ``{soc}`` SoC. The pages in this chapter are",
+        "generated from the Doxygen comments in the SoC driver sources and headers,",
+        "covering register-level macros, data types and driver functions.",
         "",
-        f"* Driver sources: ``SoC/{soc}/Common/Source/Drivers/*.c``",
-        f"* Header files and types: ``SoC/{soc}/Common/Include/t0_*.h``",
-        "",
-        "Each page lists the documented macros, data types and functions of one",
-        "driver module. To document another SoC configuration, set the Sphinx",
-        "option ``driver_api_socs``, or run ``make`` with ``T0_DOC_API_SOCS=<soc>``.",
+        f"* Sources: {_github_link(src_dir, 'tree')}",
+        f"* Headers: {_github_link(inc_dir, 'tree')}",
+        f"* Modules: {len(modules)} driver modules, {n_funcs} functions, "
+        f"{n_types} data types, {n_macros} macros",
         "",
         ".. toctree::",
         "   :maxdepth: 1",
@@ -1145,15 +1150,11 @@ def write_api_rst(sdk_base: Path, out_dir: Path, soc: Optional[str] = None) -> D
         "Driver API Reference",
         "====================",
         "",
-        "This chapter is generated automatically by ``doc/_ext/driver_api.py`` from",
-        "the Doxygen comments in the SDK driver header and source files.",
-        "",
-        "The reference below covers every SoC shipped in ``SoC/``:",
-        "",
-    ]
-    for s in socs:
-        index_lines.append(f"* ``{s}``")
-    index_lines += [
+        "The t0-sdk driver API reference documents the register-level driver",
+        "interfaces exposed by each SoC shipped in this SDK. For every SoC, the",
+        "macros, data types and functions are extracted from the Doxygen comments",
+        "in its driver sources and headers. Select a SoC below to browse its",
+        "reference:",
         "",
         ".. toctree::",
         "   :maxdepth: 1",
