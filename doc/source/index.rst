@@ -1,9 +1,10 @@
 .. _t0_sdk_base:
 
-T0-SDK API Reference
+T0-SDK Documentation
 ####################
 
-Welcome to the t0-sdk driver API reference documentation.
+Welcome to the T0-SDK documentation. Detailed usage instructions are
+maintained in the `T0 online documentation <https://doc.nucleisys.com/ecochip_t0>`_.
 
 .. only:: html
 
@@ -14,6 +15,8 @@ Welcome to the t0-sdk driver API reference documentation.
 .. toctree::
    :maxdepth: 3
 
+   intro
+   changelog
    api/index
 
 

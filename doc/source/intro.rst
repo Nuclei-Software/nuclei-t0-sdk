@@ -1,0 +1,70 @@
+.. _intro:
+
+Introduction
+============
+
+The **T0 Software Development Kit (t0-sdk)** is the bare-metal and RTOS
+software stack for Nuclei's T0 ecosystem SoCs (the RV-T0 platform). It is
+derived from **Nuclei SDK 0.9.0** and will keep syncing with upstream
+Nuclei SDK releases.
+
+For the general Nuclei SDK usage, build system and conventions, please refer to
+the Nuclei SDK documentation. For the T0 chip itself (product overview,
+datasheet, user manual, evaluation board and advanced development guides),
+please refer to the T0 online documentation:
+
+* T0 documentation: https://doc.nucleisys.com/ecochip_t0
+* RV-T0 product page: https://rvmcu.com/product/t0.html
+* Nuclei SDK: https://github.com/Nuclei-Software/nuclei-sdk
+
+This manual only gives a brief overview of the t0-sdk contents and the driver
+API reference; detailed usage instructions are maintained in the T0 online
+documentation above.
+
+Target SoCs
+-----------
+
+t0-sdk supports five T0 SoC variants, all shipped with the ``t0_eval``
+evaluation board:
+
+* ``t0_core0``: N300 control core, ``rv32imafdc`` / ``ilp32d``
+* ``t0_cluster1_core0`` / ``t0_cluster1_core1``: UX900 cluster cores,
+  ``rv64imafdc`` / ``lp64d``
+* ``t0_cluster2_core0`` / ``t0_cluster2_core1``: UX900 cluster cores with
+  Vector extension and SMP=2, ``rv64imafdc`` / ``lp64d``
+
+See the "Supported SoCs and Boards" table in the top-level ``README.md`` for
+details.
+
+Contents
+--------
+
+* ``application/``: bare-metal and RTOS applications (FreeRTOS, RT-Thread,
+  ThreadX, UCOSII), covering helloworld, benchmarks, cache/DSP/timer/eclic
+  demos, low power and SMP examples.
+* ``soc_test_cases/``: per-peripheral test cases for each SoC (ADC, DAC, DDR,
+  UDMA, FFT, G2D, JPEG, USB, XEC, XKAN, etc.).
+* ``SoC/``: SoC and board support packages, including startup code, drivers,
+  linker scripts for every download mode (``ilm``, ``flashxip2``, ``flash2``,
+  ``sram``, ``ddr``) and the ``t0_eval`` board package.
+* ``NMSIS/``: NMSIS library (currently v1.6.0).
+* ``OS/``: RTOS ports: FreeRTOS 11.2.0, RT-Thread 3.1.5, ThreadX 6.4.1 and
+  UCOSII 2.93.00.
+* ``Components/``: middleware ported for t0-sdk, including TFLM (TensorFlow
+  Lite for Microcontrollers with NACC acceleration and 22 model examples),
+  lwIP, FatFS, CHERRYUSB, CJSON, EEPROM, NOR_FLASH, PSRAM, SDMMC and
+  SPI_SDCard. More components will be added over time.
+* ``Build/``: the Makefile-based build system.
+* ``doc/``: this Sphinx documentation, including the generated driver API
+  reference for every SoC.
+
+Requirements
+------------
+
+* Nuclei Studio >= 2026.10 (the IDE also bundles the matching toolchain, QEMU
+  and OpenOCD)
+* Nuclei RISC-V Toolchain >= 2026.10 (toolchain prefix ``riscv64-unknown-elf-``)
+* GNU Make >= 3.82 on Linux, or Windows Build Tools on Windows
+
+See the top-level ``README.md`` for the full requirements and quick build
+instructions.
