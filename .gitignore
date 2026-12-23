@@ -38,6 +38,7 @@ Makefile.local
 Makefile.global
 
 doc/build/
+doc/source/api
 doc/source/components/middleware/
 doc/source/components/drivers/
 doc/source/peripheral_examples/*/

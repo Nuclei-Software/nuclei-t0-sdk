@@ -19,6 +19,7 @@ default:
   tags:
     - env::docker
     - net::outside
+    - host::whss9
   image: $IMAGE:$IMAGE_TAG
 
 stages:
