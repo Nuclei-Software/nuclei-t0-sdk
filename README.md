@@ -227,6 +227,33 @@ In **%NUCLEI_TOOL_ROOT%** (Windows):
   ~~~
 * The preprovided applications and their Makefiles are the best startup examples for how to use t0-sdk.
 
+## Git Commit Message Guide
+
+Follow the guidance of [How to Write a Git Commit Message](https://chris.beams.io/posts/git-commit/):
+
+* Use the present tense ("Add feature" not "Added feature")
+* Use the imperative mood ("Move cursor to..." not "Moves cursor to...")
+* Limit the first line to 80 characters or less
+* Refer to issues and pull requests using `#`
+* Start the subject with a category name and a colon:
+
+  - `soc`: changes related to SoC
+  - `board`: changes related to board support packages
+  - `nmsis`: changes related to NMSIS
+  - `build`: changes related to build system
+  - `components`: changes related to components
+  - `library`: changes related to libraries
+  - `rtos`: changes related to RTOSes
+  - `test`: changes related to test cases
+  - `doc`: changes related to documentation
+  - `ci`: changes related to CI
+  - `application`: changes related to applications
+  - `misc`: changes not categorized
+  - `env`: changes related to environment
+
+  If the change is specific to a sub-module, include its path after the category,
+  e.g. `components/tflm: add gen_model_arrays.py`.
+
 ## Documentation
 
 API reference documentation is generated from the driver Doxygen comments in the *doc/* folder.
