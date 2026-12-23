@@ -219,6 +219,7 @@ In **%NUCLEI_TOOL_ROOT%** (Windows):
 * To pass extra compiler flags, set **COMMON_FLAGS** (all c/asm/cpp), **CFLAGS** (c only), **ASMFLAGS** (asm only) or **CXXFLAGS** (cpp only) in the application Makefile.
 * To pass extra linker flags, use **LDFLAGS**; to add library directories, use **LIBDIRS**.
 * The **DOWNLOAD** mode supported and the default download mode may differ between examples, check the example's `Makefile` / `npk.yml` (and the board's `download_mode` choices) before building.
+* Every SoC provides linker scripts for `ilm` (not on `t0_cluster1_*`), `flashxip2`, `flash2`, `sram` and `ddr` download modes in `SoC/<soc>/Board/t0_eval/Source/GCC/`. The `ddr` mode requires initializing the DDR controller first (see `soc_test_cases/t0_core0/DDR_TOP/ddr_top0/`), and large examples such as the TFLM models must be built and run with `DOWNLOAD=ddr` (see `Components/tflm/README_tflm.md`).
 * Pass `V=1` to show verbose compiling info. Sample output:
   ~~~console
   $ make SOC=t0_core0 BOARD=t0_eval CORE=n300fd DOWNLOAD=ilm V=1 all

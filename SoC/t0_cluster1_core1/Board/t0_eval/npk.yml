@@ -35,6 +35,8 @@ configuration:
         description: flash2 download mode
       - name: sram
         description: sram download mode
+      - name: ddr
+        description: ddr download mode
 
 ## Source Code Management
 codemanage:
