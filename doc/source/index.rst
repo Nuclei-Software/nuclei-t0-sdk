@@ -12,7 +12,7 @@ Welcome to the t0-sdk driver API reference documentation.
 
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 3
 
    api/index
 
