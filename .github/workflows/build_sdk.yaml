@@ -118,7 +118,7 @@ jobs:
         export APPCFG=tools/scripts/nsdk_cli/configs/t0/app.json
         export HWCFG=tools/scripts/nsdk_cli/configs/t0/${{ matrix.hwcfg }}.json
         export LOGDIR=logs/${{ matrix.hwcfg }}
-        python3 tools/scripts/nsdk_cli/nsdk_bench.py --appcfg $APPCFG --hwcfg $HWCFG --parallel="-j" --logdir $LOGDIR
+        python3 tools/scripts/nsdk_cli/nsdk_bench.py --appcfg $APPCFG --hwcfg $HWCFG --parallel="-j4" --logdir $LOGDIR
 
     - name: Upload Build Log for ${{ matrix.hwcfg }}
       if: always()
