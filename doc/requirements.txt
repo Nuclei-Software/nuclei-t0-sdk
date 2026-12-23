@@ -1,5 +1,5 @@
 docutils<0.18
-fpdf2~=2.8.8
+fpdf2>=2.8.3,<3
 Sphinx~=4.5.0
 sphinx-rtd-theme~=1.0.0
 # Sphinx 4.5 compatible contrib packages (2.x requires Sphinx >= 5)
