@@ -17,15 +17,18 @@ Nuclei SDK releases.
 For the general Nuclei SDK usage, build system and conventions, please refer to
 the Nuclei SDK documentation. For the T0 chip itself (product overview,
 datasheet, user manual, evaluation board and advanced development guides),
-please refer to the T0 online documentation:
+please refer to the T0 online documentation. The detailed bare-metal and RTOS
+usage guide of the T0 SDK is also maintained there:
 
 * T0 documentation: https://doc.nucleisys.com/ecochip_t0
+* T0 SDK Quickstart (bare-metal and RTOS): https://doc.nucleisys.com/ecochip_t0/zh_CN/html/sdk/quickstart/index.html
+* Nuclei SDK documentation: https://doc.nucleisys.com/nuclei_sdk
 * RV-T0 product page: https://rvmcu.com/product/t0.html
-* Nuclei SDK: https://github.com/Nuclei-Software/nuclei-sdk
+* Nuclei SDK source: https://github.com/Nuclei-Software/nuclei-sdk
 
 This manual only gives a brief overview of the t0-sdk contents and the driver
-API reference; detailed usage instructions are maintained in the T0 online
-documentation above.
+API reference; detailed bare-metal and RTOS usage instructions are maintained
+in the T0 online documentation above.
 
 Target SoCs
 -----------
