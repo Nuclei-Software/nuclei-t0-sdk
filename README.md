@@ -1,8 +1,8 @@
-# T0 Software Development Kit
+# Nuclei T0 Software Development Kit
 
 [![Build SDK](https://github.com/Nuclei-Software/nuclei-t0-sdk/workflows/Build%20SDK/badge.svg)](https://github.com/Nuclei-Software/nuclei-t0-sdk/actions?query=workflow%3A%22Build+SDK%22)
 
-**T0 Software Development Kit (t0-sdk)** is the bare-metal and RTOS software
+**Nuclei T0 Software Development Kit (nuclei-t0-sdk)** is the bare-metal and RTOS software
 stack for Nuclei's T0 ecosystem SoCs (the RV-T0 platform), derived from
 **Nuclei SDK 0.9.0** and continuously synced with upstream Nuclei SDK releases.
 
@@ -10,7 +10,7 @@ It is built on the **NMSIS** framework and provides on-chip peripheral access
 APIs (GPIO, UART, SPI, I2C, ...) together with four integrated RTOSes:
 **FreeRTOS**, **UCOSII**, **RT-Thread** and **ThreadX**.
 
-> The t0-sdk version numbers are independent from the Nuclei SDK version
+> The nuclei-t0-sdk version numbers are independent from the Nuclei SDK version
 > numbers; see the [Changelog](doc/source/changelog.rst) for which Nuclei SDK
 > changes each t0-sdk release includes.
 
@@ -87,10 +87,10 @@ All five T0 SoC variants share the `t0_eval` evaluation board:
 | SoC directory           | Core    | ARCH       | ABI    | Note                              |
 | ----------------------- | ------- | ---------- | ------ | --------------------------------- |
 | `SoC/t0_core0`          | n300fd  | rv32imafdc | ilp32d | 32-bit control core (default SoC) |
-| `SoC/t0_cluster1_core0` | ux900fd | rv64imafdc | lp64d  | 64-bit (S/U mode, no Vector)      |
-| `SoC/t0_cluster1_core1` | ux900fd | rv64imafdc | lp64d  | 64-bit (S/U mode, no Vector)      |
-| `SoC/t0_cluster2_core0` | ux900fd | rv64imafdc | lp64d  | 64-bit (S/U mode), Vector, SMP=2  |
-| `SoC/t0_cluster2_core1` | ux900fd | rv64imafdc | lp64d  | 64-bit (S/U mode), Vector, SMP=2  |
+| `SoC/t0_cluster1_core0` | ux900fd | rv64imafdc | lp64d  | 64-bit (M/S/U mode, no Vector, SMP=2)      |
+| `SoC/t0_cluster1_core1` | ux900fd | rv64imafdc | lp64d  | 64-bit (M/S/U mode, no Vector, SMP=2)      |
+| `SoC/t0_cluster2_core0` | ux900fd | rv64imafdc | lp64d  | 64-bit (M/S/U mode), Vector, SMP=2  |
+| `SoC/t0_cluster2_core1` | ux900fd | rv64imafdc | lp64d  | 64-bit (M/S/U mode), Vector, SMP=2  |
 
 Linker scripts for the supported download modes live in
 `SoC/<soc>/Board/t0_eval/Source/GCC/`:
@@ -188,41 +188,19 @@ Follow the guidance of [How to Write a Git Commit Message](https://chris.beams.i
 * The `DOWNLOAD` modes supported and the default download mode may differ
   between examples; check the example `Makefile` / `npk.yml` and the board's
   `download_mode` choices before building.
-* `LIBDIRS`, `V=1`, `SILENT=1`, `SIMULATION=1`, `SMP=...`, `BANNER=0`,
-  `NOGC=1`, `AUTOVEC=0` and other build variables are documented in
+* `V=1`, `SILENT=1`, `SIMULATION=1`, `SMP=...`, `BANNER=0`, `NOGC=1`,
+  `AUTOVEC=0` and other build variables are documented in
   `Build/Makefile.base`.
 * The preprovided applications and their Makefiles are the best startup
   examples for how to use t0-sdk.
 
 ## Toolchain Layout
 
-In **$NUCLEI_TOOL_ROOT** (Linux):
+In **$NUCLEI_TOOL_ROOT** (Linux/Windows):
 
 ~~~
 ${NUCLEI_TOOL_ROOT}
-├── gcc
-│   ├── bin
-│   ├── include
-│   ├── lib
-│   ├── libexec
-│   ├── riscv64-unknown-elf
-│   └── share
-├── openocd
-│   ├── bin
-│   ├── contrib
-│   ├── distro-info
-│   ├── OpenULINK
-│   ├── scripts
-│   └── share
-├── qemu
-│   └── bin
-~~~
-
-In **%NUCLEI_TOOL_ROOT%** (Windows):
-
-~~~
-%NUCLEI_TOOL_ROOT%
-├── build-tools
+├── build-tools (windows only)
 │   ├── bin
 │   ├── gnu-mcu-eclipse
 │   └── licenses
@@ -234,14 +212,16 @@ In **%NUCLEI_TOOL_ROOT%** (Windows):
 │   ├── riscv64-unknown-elf
 │   └── share
 ├── openocd
-│   ├── bin
-│   ├── contrib
-│   ├── distro-info
-│   ├── OpenULINK
-│   ├── scripts
-│   └── share
+    ├── scripts
+    └── share
+    ├── bin
+    ├── contrib
+    ├── distro-info
+    ├── OpenULINK
+    ├── scripts
+    └── share
 ~~~
 
 ## License
 
-t0-sdk is released under the Apache License 2.0, see [LICENSE](LICENSE).
+nuclei-t0-sdk is released under the Apache License 2.0, see [LICENSE](LICENSE).
