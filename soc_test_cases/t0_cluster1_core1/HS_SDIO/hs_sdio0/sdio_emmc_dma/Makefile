@@ -1,5 +1,4 @@
-TARGET = HS_SDIO_hs_sdio0_sdio_emmc_cpu
-
+TARGET = HS_SDIO_hs_sdio0_sdio_emmc_dma
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .

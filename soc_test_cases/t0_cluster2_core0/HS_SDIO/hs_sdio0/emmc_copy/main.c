@@ -187,12 +187,12 @@ void copyfile(uint8_t *srcfilename, uint8_t *destfilename)
 int main(void)
 {
     #ifdef MISC_HAS_SDIO0_HAS_CLK
-    sdio0_clk_en(ENABLE);
+    hs_sdio0_clk_en(ENABLE);
 
     #endif
     #ifdef MISC_HAS_SDIO0_RST
-    sdio0_set_rst(DISABLE);
-    sdio0_set_rst(ENABLE);
+    hs_sdio0_set_rst(DISABLE);
+    hs_sdio0_set_rst(ENABLE);
 
     #endif
 

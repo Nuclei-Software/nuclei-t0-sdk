@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_cluster1_core1_HS_SDIO_hs_sdio0_sdio_emmc_cpu
+name: app-t0_sdk_t0_cluster1_core1_HS_SDIO_hs_sdio0_sdio_emmc_dma
 owner: nuclei
 version:
-description: t0_CLUSTER1_CORE1 HS_SDIO_hs_sdio0_sdio_emmc_cpu Test Case
+description: t0_CLUSTER1_CORE1 HS_SDIO_hs_sdio0_sdio_emmc_dma Test Case
 type: app
 keywords:
   - app
