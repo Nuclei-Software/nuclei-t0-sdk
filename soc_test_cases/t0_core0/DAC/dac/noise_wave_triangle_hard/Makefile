@@ -1,4 +1,4 @@
-TARGET = DAC_noise_wave_triangle_hard
+TARGET = DAC_dac_noise_wave_triangle_hard
 
 NUCLEI_SDK_ROOT = ../../../../..
 

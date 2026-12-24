@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_cluster1_core0_DAC_channel_output_cpu_soft_mode
+name: app-t0_sdk_t0_cluster1_core0_DAC_dac_ch_output_dma_timer_mode
 owner: nuclei
 version:
-description: t0_CLUSTER1_CORE0 DAC_channel_output_cpu_soft_mode Test Case
+description: t0_CLUSTER1_CORE0 DAC_dac_ch_output_dma_timer_mode Test Case
 type: app
 keywords:
   - app

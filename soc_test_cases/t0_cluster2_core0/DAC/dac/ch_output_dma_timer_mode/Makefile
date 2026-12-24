@@ -1,5 +1,4 @@
-TARGET = DAC_channel_output_cpu_soft_mode
-
+TARGET = DAC_dac_ch_output_dma_timer_mode
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .

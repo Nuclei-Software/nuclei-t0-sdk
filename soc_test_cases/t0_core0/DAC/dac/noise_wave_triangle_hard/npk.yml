@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_core0_DAC_noise_wave_triangle_hard
+name: app-t0_sdk_t0_core0_DAC_dac_noise_wave_triangle_hard
 owner: nuclei
 version:
-description: t0_CORE0 DAC_noise_wave_triangle_hard Test Case
+description: t0_CORE0 DAC_dac_noise_wave_triangle_hard Test Case
 type: app
 keywords:
   - app
