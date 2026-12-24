@@ -101,6 +101,7 @@ int main(void)
     } else {
         simulation_fail();
     }
+    
     while (1) {
     }
 }

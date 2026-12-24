@@ -127,6 +127,7 @@ int main(void)
     while (g_basic_timer_pending) {
     };
     simulation_pass();
+    
     while (1) {
     }
 }

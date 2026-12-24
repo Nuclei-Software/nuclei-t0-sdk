@@ -1,4 +1,4 @@
-TARGET = BASIC_TIMER_basic_timer0_dma_config
+TARGET = BASIC_TIMER_basic_timer0_autubuff
 
 NUCLEI_SDK_ROOT = ../../../../..
 

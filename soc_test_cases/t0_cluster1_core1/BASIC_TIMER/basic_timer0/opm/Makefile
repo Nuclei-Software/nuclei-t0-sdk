@@ -1,5 +1,4 @@
-TARGET = BASIC_TIMER_basic_timer0_cpu_config
-
+TARGET = BASIC_TIMER_basic_timer0_opm
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .

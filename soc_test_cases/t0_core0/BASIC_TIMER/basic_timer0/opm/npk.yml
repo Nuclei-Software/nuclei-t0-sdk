@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_core0_BASIC_TIMER_basic_timer0_cpu_config
+name: app-t0_sdk_t0_core0_BASIC_TIMER_basic_timer0_opm
 owner: nuclei
 version:
-description: t0_CORE0 BASIC_TIMER_basic_timer0_cpu_config Test Case
+description: t0_CORE0 BASIC_TIMER_basic_timer0_opm Test Case
 type: app
 keywords:
   - app
