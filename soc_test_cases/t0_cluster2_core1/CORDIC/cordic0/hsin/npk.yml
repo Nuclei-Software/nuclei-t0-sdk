@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_cluster2_core1_CORDIC_cordic0_hcos
+name: app-t0_sdk_t0_cluster2_core1_CORDIC_cordic0_hsin
 owner: nuclei
 version:
-description: t0_CLUSTER2_CORE1 CORDIC_cordic0_hcos Test Case
+description: t0_CLUSTER2_CORE1 CORDIC_cordic0_hsin Test Case
 type: app
 keywords:
   - app

@@ -34,7 +34,7 @@
                                                        with 6 cycles precision: 2^-18 max residual error */
 
           
-/* Initial Float values for arctangent test: x values for tan⁻�?(x) */
+/* Initial Float values for arctangent test: x values for tan⁻<C2>?(x) */
 /* Values chosen to keep atan(x) within [-1, 1] range for q1.31 format */
 static float aRefX_float[ARRAY_SIZE] =
 {

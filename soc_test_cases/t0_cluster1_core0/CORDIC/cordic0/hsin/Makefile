@@ -1,5 +1,4 @@
-TARGET = CORDIC_cordic0_hcos
-
+TARGET = CORDIC_cordic0_hsin
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .

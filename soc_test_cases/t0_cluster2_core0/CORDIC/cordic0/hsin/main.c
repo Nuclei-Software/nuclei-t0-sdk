@@ -142,6 +142,7 @@ void main(void)
     }
 
     simulation_pass();
+    
     while (1) {
     }
 }
