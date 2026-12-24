@@ -10,10 +10,15 @@
 void I2C_Config(void)
 {
     debug("I2C config start\r\n");
-    
+
+    /* I2C2 功能时钟 = sys_intf_clk / div，sys_init 默认 div=10 → 200MHz/10 = 20MHz，
+       与驱动定时表(8/16/48/100MHz)不匹配，改成 /24 ≈ 8.33MHz，对应 I2C_SYS_CLK_8M */
+    i2c2_intf_clk_div(24);
+
     I2C_InitTypeDef init = {0};
     init.speed = I2C_SPEED_100K;
-    init.time_cfg = DISABLE;
+    init.ker_clk = I2C_SYS_CLK_8M;
+    init.time_cfg = ENABLE;             /* 必须 ENABLE，否则 speed 不生效 */
     init.auto_end = DISABLE;
     init.mode = I2C_MASTER_MODE;
     init.scl_pull = ENABLE;
@@ -24,62 +29,121 @@ void I2C_Config(void)
 }
 
 
+/**
+  * \brief wait until the status bit reaches the expected state
+  * \param flag status bit to poll
+  * \param expect expected state of the status bit
+  * \retval 0 success, -1 timeout
+  */
+static int ov2640_wait_status(uint32_t flag, FlagStatus expect)
+{
+    uint32_t timeout = I2C_TIMEOUT_VAL;
+
+    while (i2c_get_status(I2C2, flag) != expect) {
+        if (timeout-- == 0U) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/**
+  * \brief send a stop condition and clear the status after an error
+  * \retval error code to report to the caller
+  */
+static uint8_t ov2640_release_bus(void)
+{
+    i2c_stop(I2C2);
+    i2c_wait_stop_over(I2C2);
+    i2c_clear_status(I2C2, I2C_STATUS_ADDR_MATCH | I2C_STATUS_EOT | I2C_STATUS_TIME_OUT);
+    return 0xFF;
+}
+
 uint8_t OV2640_Read_Reg(uint8_t reg)
 {
-    uint32_t timeout = 0xFFFFFFFF;
-    uint8_t dat;
+    uint32_t timeout = I2C_TIMEOUT_VAL;
+    uint8_t dat = 0;
 
     i2c_ack(I2C2, DISABLE);
     i2c_send_slave_addr(I2C2, OV2640_DEVICE_7BIT_ADDR, I2C_DIR_WRITE, timeout);
     /* wait until I2C recv ack */
-    while (i2c_get_status(I2C2, I2C_STATUS_ADDR_MATCH)) {}
+    if (0 != ov2640_wait_status(I2C_STATUS_ADDR_MATCH, SET)) {
+        return ov2640_release_bus();
+    }
     i2c_clear_status(I2C2, I2C_STATUS_ADDR_MATCH);
-    i2c_write_done(I2C2, reg, timeout);
-    while (i2c_get_status(I2C2, I2C_STATUS_NACK)) {}
+    if (I2C_OK != i2c_write_done(I2C2, reg, timeout)) {
+        return ov2640_release_bus();
+    }
+    if (0 != ov2640_wait_status(I2C_STATUS_NACK, RESET)) {
+        return ov2640_release_bus();
+    }
 
+    /* repeated start and slave address with the read bit */
     i2c_restart_cmd();
     i2c_send_slave_addr(I2C2, OV2640_DEVICE_7BIT_ADDR, I2C_DIR_READ, timeout);
     /* wait until I2C recv ack */
-    while (i2c_get_status(I2C2, I2C_STATUS_ADDR_MATCH)) {}
+    if (0 != ov2640_wait_status(I2C_STATUS_ADDR_MATCH, SET)) {
+        return ov2640_release_bus();
+    }
     i2c_clear_status(I2C2, I2C_STATUS_ADDR_MATCH);
     i2c_ack(I2C2, ENABLE);
     i2c_read_en(I2C2);
 
-    /* wait for controller exit from ack stage*/
-    while(I2C_CHECK_MST_STATE(I2C2, I2C_STATUS_MASTER_STATE_ACK));
+    /* single byte read: nack and stop after the controller exits the ack stage */
+    while (I2C_CHECK_MST_STATE(I2C2, I2C_STATUS_MASTER_STATE_ACK)) {
+        if (timeout-- == 0U) {
+            return ov2640_release_bus();
+        }
+    }
     i2c_ack(I2C2, DISABLE);
     i2c_stop(I2C2);
-    i2c_read(I2C2, &dat, timeout);
+    if (I2C_OK != i2c_read(I2C2, &dat, I2C_TIMEOUT_VAL)) {
+        return ov2640_release_bus();
+    }
     /* wait for stop_cmd send over */
-    i2c_wait_stop_over(I2C2);
+    if (I2C_OK != i2c_wait_stop_over(I2C2)) {
+        return 0xFF;
+    }
     return dat;
 }
 
 uint8_t OV2640_Write_Reg(uint8_t reg,uint8_t data)
 {
-    uint32_t timeout = 0xFFFFFFFF;
+    uint32_t timeout = I2C_TIMEOUT_VAL;
 
     i2c_ack(I2C2, DISABLE);
-    i2c_start(I2C2);
-    if(i2c_send_slave_addr(I2C2, OV2640_DEVICE_7BIT_ADDR, I2C_DIR_WRITE, timeout) != I2C_OK) {
+    if (i2c_send_slave_addr(I2C2, OV2640_DEVICE_7BIT_ADDR, I2C_DIR_WRITE, timeout) != I2C_OK) {
         debug("i2c_send_slave_addr error!\r\n");
+        return ov2640_release_bus();
     }
     /* wait until I2C recv ack */
-    while (i2c_get_status(I2C2, I2C_STATUS_ADDR_MATCH)) {}
+    if (0 != ov2640_wait_status(I2C_STATUS_ADDR_MATCH, SET)) {
+        return ov2640_release_bus();
+    }
     i2c_clear_status(I2C2, I2C_STATUS_ADDR_MATCH);
-    i2c_write_done(I2C2, reg, timeout);
-    while (i2c_get_status(I2C2, I2C_STATUS_NACK)) {}
+    if (I2C_OK != i2c_write_done(I2C2, reg, timeout)) {
+        return ov2640_release_bus();
+    }
+    if (0 != ov2640_wait_status(I2C_STATUS_NACK, RESET)) {
+        return ov2640_release_bus();
+    }
 
     /* set tx data num for enhance i2c efficiency(continuous data transmission) */
     i2c_set_tx_size(I2C2, 1);
-    i2c_write(I2C2, data, timeout);
+    if (I2C_OK != i2c_write(I2C2, data, timeout)) {
+        return ov2640_release_bus();
+    }
     /* wait until I2C recv ack */
-    while (i2c_get_status(I2C2, I2C_STATUS_NACK)) {}
-    /* wait unit enf of transmit */
-    while(i2c_get_status(I2C2, I2C_STATUS_EOT)) {}
+    if (0 != ov2640_wait_status(I2C_STATUS_NACK, RESET)) {
+        return ov2640_release_bus();
+    }
+    /* wait unit end of transmit */
+    if (0 != ov2640_wait_status(I2C_STATUS_EOT, SET)) {
+        return ov2640_release_bus();
+    }
     i2c_stop(I2C2);
     i2c_clear_status(I2C2, I2C_STATUS_EOT);
-    i2c_wait_stop_over(I2C2);
+    return (I2C_OK == i2c_wait_stop_over(I2C2)) ? 0 : 0xFF;
 }
 
 /**
@@ -226,6 +290,7 @@ uint8_t ov2640_config(uint8_t mode)
     delay_1ms(40);
 
     debug("read ov2640 id\r\n");
+
     if(OV2640_ReadChipID() == 1) {
         return 1;
     }

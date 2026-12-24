@@ -62,13 +62,13 @@ void iomux_config(void)
     LGPIO0->PAD_GRP0_POUT_MASK = 0x00100000;
     iomux_ls_iof_oval_cfg(IOMUX_BASE, LGPIO0_IO_PORT_PINS_20_IOF_OVAL, 120 , LGPIO0_IO_PORT_PINS_20_HS_SEL, 0, 0);
     // i2c2
-    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2_SCL_IOF_IVAL, 64, I2C1_SCL_HS_SEL, 0, 0);
-    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2_SCL_IOF_OVAL, 64, I2C1_SCL_HS_SEL, 0, 0);
-    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2_SDA_IOF_IVAL, 75, I2C1_SDA_HS_SEL, 0, 0);
-    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2_SDA_IOF_OVAL, 75, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2_SCL_IOF_IVAL, 64, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2_SCL_IOF_OVAL, 64, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_ival_cfg(IOMUX_BASE, I2C2_SDA_IOF_IVAL, 75, I2C2_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_oval_cfg(IOMUX_BASE, I2C2_SDA_IOF_OVAL, 75, I2C2_SDA_HS_SEL, 0, 0);
 
-    iomux_ls_iof_pullup_cfg(IOMUX_BASE, 64, I2C1_SCL_HS_SEL, 0, 0);
-    iomux_ls_iof_pullup_cfg(IOMUX_BASE, 75, I2C1_SDA_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, 64, I2C2_SCL_HS_SEL, 0, 0);
+    iomux_ls_iof_pullup_cfg(IOMUX_BASE, 75, I2C2_SDA_HS_SEL, 0, 0);
     iomux_set_io_pull(IOMUX_BASE, 64, IOMUX_PULL_UP);
     iomux_set_io_pull(IOMUX_BASE, 75, IOMUX_PULL_UP);
 }
@@ -219,6 +219,7 @@ int main(void)
     // RGB565 in
     dcmi_config(DCMI_CTL_TO565888_ENABLE, DCMI_CTL_FMT565_GBRG, DCMI_OUTPUT_FRM_SLT, DCMI_CTL_OFMT_RGB);
     if (ov2640_config(OV2640_IN_OUY_MODE_SLT)) {
+        printf("ov2640_config failed!\r\n");
         return -1;
     }
     

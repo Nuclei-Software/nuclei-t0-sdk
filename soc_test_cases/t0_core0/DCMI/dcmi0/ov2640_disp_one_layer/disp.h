@@ -92,13 +92,23 @@ extern DISP_HandleTypeDef DISP_Handler;
 #define WIDTH  480 
 #define HEIGHT 272
 //TM 5 inch 800*480
-#elif 1
+#elif 0
 #define HSW    2
 #define VSW    2
 #define HBP    200
 #define VBP    10
 #define HFP    150
 #define VFP    10
+#define WIDTH  800 
+#define HEIGHT 480
+#elif 1
+//TM 5 inch 800*480
+#define HSW    40
+#define VSW    8
+#define HBP    40
+#define VBP    8
+#define HFP    80
+#define VFP    20
 #define WIDTH  800 
 #define HEIGHT 480
 #endif
