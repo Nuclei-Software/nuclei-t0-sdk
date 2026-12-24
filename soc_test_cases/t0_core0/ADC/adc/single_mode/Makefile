@@ -1,4 +1,4 @@
-TARGET = ADC_adc_convert_ch
+TARGET = ADC_adc_single_mode
 
 NUCLEI_SDK_ROOT = ../../../../..
 

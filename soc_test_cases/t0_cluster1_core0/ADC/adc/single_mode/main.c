@@ -113,4 +113,5 @@ int main(void)
                ADC_ID_2, g_adc_tmp_val, g_adc_tmp_num);
         delay_1ms(500);
     }
+    
 }

@@ -1,4 +1,4 @@
-TARGET = ADC_adc_convert_ch
+TARGET = ADC_adc_dma_mode
 
 NUCLEI_SDK_ROOT = ../../../../..
 

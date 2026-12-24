@@ -121,4 +121,5 @@ int main(void)
         delay_1ms(1000);
         printf("%d %d %d \r\n", g_adc_rx_data[0], g_adc_rx_data[1], g_adc_rx_data[2]);
     }
+    
 }
