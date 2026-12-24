@@ -103,5 +103,6 @@ int main(void)
     wwdg_config(WWDG1,127, 80, WWDG_CFR_WDGTB_DIV_8);
     #endif
 
+    
     while (1);
 }

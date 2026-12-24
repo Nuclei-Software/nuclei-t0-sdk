@@ -106,4 +106,5 @@ int main(void)
     while (1) {
         printf("cnt=%x\r\n",(0x3fffff&WWDG0->CR));
     };
+    
 }

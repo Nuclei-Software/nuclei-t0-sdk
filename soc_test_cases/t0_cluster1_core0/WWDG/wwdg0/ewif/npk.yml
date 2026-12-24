@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_cluster1_core0_WWDG_wwdg0_delay_feed_reset
+name: app-t0_sdk_t0_cluster1_core0_WWDG_wwdg0_ewif
 owner: nuclei
 version:
-description: t0_CLUSTER1_CORE0 WWDG_wwdg0_delay_feed_reset Test Case
+description: t0_CLUSTER1_CORE0 WWDG_wwdg0_ewif Test Case
 type: app
 keywords:
   - app

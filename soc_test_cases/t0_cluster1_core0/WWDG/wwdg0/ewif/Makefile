@@ -1,5 +1,4 @@
-TARGET = WWDG_wwdg0_delay_feed_reset
-
+TARGET = WWDG_wwdg0_ewif
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .
