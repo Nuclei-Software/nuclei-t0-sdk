@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_core0_COMP_comp_reg_test
+name: app-t0_sdk_t0_core0_COMP_comp_common_test
 owner: nuclei
 version:
-description: t0_CORE0 COMP_comp_reg_test Test Case
+description: t0_CORE0 COMP_comp_common_test Test Case
 type: app
 keywords:
   - app

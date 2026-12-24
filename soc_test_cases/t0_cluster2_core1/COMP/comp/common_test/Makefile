@@ -1,5 +1,4 @@
-TARGET = COMP_comp_reg_test
-
+TARGET = COMP_comp_common_test
 NUCLEI_SDK_ROOT = ../../../../..
 
 SRCDIRS = .
