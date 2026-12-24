@@ -1,9 +1,6 @@
 #include <stdio.h>
 #include "nuclei_sdk_hal.h"
 
-#define SRC_DATA_ACC_ADDR_BASE           (0xf88000000 + 65536 - 0x200)
-#define DES_DATA_ACC_ADDR_BASE           (0xf88000000 + 65536 - 0x100)
-
  NOCACHE_RAM_SECTION static uint8_t __attribute__ ((aligned (64))) s_udma_src_buffer[256] = {0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
@@ -22,16 +19,6 @@
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,};
 NOCACHE_RAM_SECTION  static uint8_t __attribute__ ((aligned (64))) s_udma_dst_buffer[256] = {0};
 //NOCACHE_RAM_SECTION
-/**
- * @brief Initialize the UDMA source data in memory
- */
-void udma_memory_init()
-{
-    int i = 0;
-    for (; i < 256; i++) {
-        REG8(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE + i)) = s_udma_src_buffer[i];
-    }
-}
 
 void main(void)
 {
@@ -73,11 +60,12 @@ void main(void)
     while (udma_m2m_get_it_status(ACC_UDMA0_CH0_M2M_IRQ, UDMA_FTRANS_IRQ) == RESET);
     for (int i = 0; i < 256; i++) {
         if (s_udma_dst_buffer[i] != (s_udma_src_buffer[i])) {
-            printf("des[%d]: %x\r\n", i, ((uint8_t *)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE)))[i]);
+            printf("des[%d]: %x\r\n", i, s_udma_dst_buffer[i]);
             simulation_fail();
             while (1) {}
         }
     }
+    
     simulation_pass();
 
     while (1) {}

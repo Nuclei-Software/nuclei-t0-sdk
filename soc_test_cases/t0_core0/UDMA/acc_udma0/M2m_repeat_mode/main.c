@@ -4,10 +4,7 @@
 #define ACC_UDMA0_REPEAT_TRAN_NUMS    4
 #define ACC_UDMA0_TRANSFER_BYTE_NUMS  64
 
-#define SRC_DATA_ACC_ADDR_BASE           (0xf88000000 + 65536 - 0x400)
-#define DES_DATA_ACC_ADDR_BASE           (0xf88000000 + 65536 - 0x200)
-
-static uint8_t __attribute__ ((aligned (64))) s_udma_src_buffer[256] = {0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
+static uint8_t __attribute__ ((aligned (64), section(".noncacheable"))) s_udma_src_buffer[256] = {0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
@@ -23,7 +20,7 @@ static uint8_t __attribute__ ((aligned (64))) s_udma_src_buffer[256] = {0x12,0x5
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,};
-static uint8_t __attribute__ ((aligned (64))) s_udma_dst_buffer[256] = {0};
+static uint8_t __attribute__ ((aligned (64), section(".noncacheable"))) s_udma_dst_buffer[256] = {0};
 
 volatile uint8_t g_udma_state1 = 0;
 void ACC_UDMA0_IRQHandler(void)
@@ -48,20 +45,11 @@ void ACC_UDMA0_IRQHandler(void)
     }
 }
 
-/**
- * @brief Initialize the UDMA source data in memory
- */
-void udma_memory_init()
-{
-    int i = 0;
-    for (; i < 256; i++) {
-        REG8(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE + i)) = s_udma_src_buffer[i];
-        REG8(CAL_ADDR(DES_DATA_ACC_ADDR_BASE + ACC_UDMA0_TRANSFER_BYTE_NUMS * 3 + i)) = 0;
-    }
-}
-
 void main(void)
 {
+    /* Mark the non-cacheable memory region for UDMA M2M buffers */
+    board_init_pmp();
+    
     #ifdef MISC_HAS_ACC_UDMA0_HAS_CLK
     acc_udma0_clk_en(ENABLE);
     #endif
@@ -76,13 +64,12 @@ void main(void)
     int32_t ret_val = 0;
     uint8_t cmp_status = 0;
 
-    udma_memory_init();
-    UDMA_InitTypeDef udma_init_struct;
+    UDMA_InitTypeDef udma_init_struct = {0};
     udma_m2m_struct_init(&udma_init_struct);
-    udma_init_struct.UDMA_DstBaseAddr = (uint32_t)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE));
-    udma_init_struct.UDMA_SrcBaseAddr = (uint32_t)(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE));
-    udma_init_struct.UDMA_DstBaseAddr_h = (uint32_t)(DES_DATA_ACC_ADDR_BASE >> 32) ;
-    udma_init_struct.UDMA_SrcBaseAddr_h = (uint32_t)(SRC_DATA_ACC_ADDR_BASE >> 32) ;
+    udma_init_struct.UDMA_DstBaseAddr = CAL_ADDR_LO(s_udma_dst_buffer);
+    udma_init_struct.UDMA_SrcBaseAddr = CAL_ADDR_LO(s_udma_src_buffer);
+    udma_init_struct.UDMA_DstBaseAddr_h = CAL_ADDR_HI(s_udma_dst_buffer);
+    udma_init_struct.UDMA_SrcBaseAddr_h = CAL_ADDR_HI(s_udma_src_buffer);
     udma_init_struct.UDMA_BufferSize = ACC_UDMA0_TRANSFER_BYTE_NUMS;
     udma_init_struct.UDMA_DstInc = UDMA_MDNA_ENABLE;
     udma_init_struct.UDMA_SrcInc = UDMA_MSNA_ENABLE;
@@ -108,8 +95,8 @@ void main(void)
 
     while (!g_udma_state1) {}
     for (int i = 0; i < ACC_UDMA0_TRANSFER_BYTE_NUMS; i++) {
-        if (((uint8_t *)(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE)))[i] != ((uint8_t *)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE)))[i]) {
-            printf("des[%d]: %x\r\n", i, ((uint8_t *)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE)))[i]);
+        if (s_udma_dst_buffer[i] != s_udma_src_buffer[i]) {
+            printf("des[%d]: %x\r\n", i, s_udma_dst_buffer[i]);
             simulation_fail();
             while (1) {}
         }
@@ -117,7 +104,7 @@ void main(void)
 
     /* repeat mode, address not accumulation check */
     for (int i = 0; i < ACC_UDMA0_TRANSFER_BYTE_NUMS; i++) {
-        if (((uint8_t *)(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE)))[i] != ((uint8_t *)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE + 3 * ACC_UDMA0_TRANSFER_BYTE_NUMS)))[i]) {
+        if (s_udma_dst_buffer[i] != s_udma_src_buffer[3 * ACC_UDMA0_TRANSFER_BYTE_NUMS + i]) {
             cmp_status = 1;
         }
     }

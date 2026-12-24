@@ -1,9 +1,6 @@
 #include <stdio.h>
 #include "nuclei_sdk_hal.h"
 
-#define SRC_DATA_ACC_ADDR_BASE           (0xf88000000 + 65536 - 0x200)
-#define DES_DATA_ACC_ADDR_BASE           (0xf88000000 + 65536 - 0x100)
-
 NOCACHE_RAM_SECTION static uint8_t __attribute__ ((aligned (64))) s_udma_src_buffer[256] = {
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,
@@ -23,17 +20,6 @@ NOCACHE_RAM_SECTION static uint8_t __attribute__ ((aligned (64))) s_udma_src_buf
                             0x12,0x5a,0xa5,0xaa,0x55,0xa5,0x12,0x56,0x34,0x78,0x12,0x78,0x12,0x78,0x34,0x78,};
 NOCACHE_RAM_SECTION static uint8_t __attribute__ ((aligned (64))) s_udma_dst_buffer[256] = {0};
 
-/**
- * @brief Initialize the UDMA source data in memory
- */
-void udma_memory_init()
-{
-    int i = 0;
-    for (; i < 256; i++) {
-        REG8(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE + i)) = s_udma_src_buffer[i];
-    }
-}
-
 void main(void)
 {
     #ifdef MISC_HAS_ACC_UDMA0_HAS_CLK
@@ -47,14 +33,15 @@ void main(void)
     acc_udma0_clk_div(10);
     #endif
 
-    udma_memory_init();
+    /* Mark the non-cacheable memory region for USB DMA buffers */
+    board_init_pmp();
 
     UDMA_InitTypeDef udma_init_struct;
     udma_m2m_struct_init(&udma_init_struct);
-    udma_init_struct.UDMA_DstBaseAddr = (uint32_t)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE));
-    udma_init_struct.UDMA_SrcBaseAddr = (uint32_t)(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE));
-    udma_init_struct.UDMA_DstBaseAddr_h = (uint32_t)(DES_DATA_ACC_ADDR_BASE >> 32) ;
-    udma_init_struct.UDMA_SrcBaseAddr_h = (uint32_t)(SRC_DATA_ACC_ADDR_BASE >> 32) ;
+    udma_init_struct.UDMA_DstBaseAddr = (uint32_t)(s_udma_dst_buffer);
+    udma_init_struct.UDMA_SrcBaseAddr = (uint32_t)(s_udma_src_buffer);
+    udma_init_struct.UDMA_DstBaseAddr_h = (uint32_t)(0xf) ;
+    udma_init_struct.UDMA_SrcBaseAddr_h = (uint32_t)(0xf) ;
 
     udma_init_struct.UDMA_BufferSize = 256;
     udma_init_struct.UDMA_DstInc = UDMA_MDNA_ENABLE;
@@ -68,10 +55,9 @@ void main(void)
     udma_m2m_it_config(ACC_UDMA0_CH0_M2M_IRQ, UDMA_FTRANS_IRQ, ENABLE);
     udma_m2m_cmd(ACC_UDMA0_M2M_CH0, ENABLE);
     while (udma_m2m_get_it_status(ACC_UDMA0_CH0_M2M_IRQ, UDMA_FTRANS_IRQ) == RESET);
-
     for (int i = 0; i < 256; i++) {
-        if (((uint8_t *)(CAL_ADDR(SRC_DATA_ACC_ADDR_BASE)))[i] != ((uint8_t *)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE)))[i]) {
-            printf("des[%d]: %x\r\n", i, ((uint8_t *)(CAL_ADDR(DES_DATA_ACC_ADDR_BASE)))[i]);
+        if (s_udma_dst_buffer[i] != (s_udma_src_buffer[i])) {
+            printf("des[%d]: %x\r\n", i, s_udma_dst_buffer[i]);
             simulation_fail();
             while (1) {}
         }
