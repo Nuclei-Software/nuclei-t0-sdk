@@ -1,4 +1,4 @@
-TARGET = USB_DEMO_MCS_ram
+TARGET = USB_TOP_usb_top0_USB_DEMO_MCS_ram
 
 NUCLEI_SDK_ROOT = ../../../../..
 

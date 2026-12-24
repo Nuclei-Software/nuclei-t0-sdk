@@ -1,4 +1,4 @@
-TARGET = Host_mouse_stack
+TARGET = USB_TOP_usb_top0_Host_mouse_stack
 
 NUCLEI_SDK_ROOT = ../../../../..
 RTOS = FreeRTOS
