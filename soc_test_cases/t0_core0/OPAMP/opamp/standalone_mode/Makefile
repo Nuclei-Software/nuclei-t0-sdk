@@ -1,4 +1,4 @@
-TARGET = OPAMP_opamp_reg_test
+TARGET = OPAMP_opamp_standalone_mode
 
 NUCLEI_SDK_ROOT = ../../../../..
 

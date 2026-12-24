@@ -1,5 +1,5 @@
 ## Package Base Information
-name: app-t0_sdk_t0_core0_OPAMP_opamp_reg_test
+name: app-t0_sdk_t0_core0_OPAMP_opamp_PGA_mode
 owner: nuclei
 version:
 description: t0_CORE0 OPAMP_opamp_reg_test Test Case

@@ -1,8 +1,8 @@
 ## Package Base Information
-name: app-t0_sdk_t0_cluster2_core1_OPAMP_opamp_reg_test
+name: app-t0_sdk_t0_cluster2_core1_OPAMP_opamp_PGA_mode
 owner: nuclei
 version:
-description: t0_CLUSTER2_CORE1 OPAMP_opamp_reg_test Test Case
+description: t0_CLUSTER2_CORE1 OPAMP_opamp_PGA_mode Test Case
 type: app
 keywords:
   - app
