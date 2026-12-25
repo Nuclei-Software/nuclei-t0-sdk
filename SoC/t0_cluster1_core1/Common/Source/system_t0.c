@@ -1480,7 +1480,7 @@ void _premain_init(void)
         pmu_clk_en( ENABLE);
         #endif
 
-        // sys_init();
+        // sys_clock_init();
         iomux_ls_iof_oval_cfg(IOMUX_BASE, USART0_TX_IOF_IVAL, 20, 0, 0, 0);
         iomux_ls_iof_ival_cfg(IOMUX_BASE, USART0_RX_IOF_IVAL, 19, 0, 0, 0);
 

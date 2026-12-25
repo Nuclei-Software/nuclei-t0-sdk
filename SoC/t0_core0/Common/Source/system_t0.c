@@ -1352,7 +1352,7 @@ void _premain_init(void)
         usart0_clk_div(2);
         usart0_intf_clk_div(1);
 
-         sys_init();
+         sys_clock_init();
 
         pwr_ddr_top0_power_on();
         pwr_usb_top_power_on();
