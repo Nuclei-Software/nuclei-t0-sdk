@@ -456,7 +456,7 @@ void xuc_clk_deinit(void);
 void usb_top_clk_init(void);
 void ddr_top_clk_init(void);
 void sdio_clk_init(void);
-void sys_init(void);
+void sys_clock_init(void);
 
 int clock_set_mux_select(enum clock_mux_e clk_mux,uint8_t src);
 #endif

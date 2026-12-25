@@ -382,7 +382,7 @@ void sdio_clk_init()
 
 }
 
-void sys_init()
+void sys_clock_init()
 {
     osc_init();
     sys_clk_mux_sel(SYS_CLK_MUX_SEL_HSI);

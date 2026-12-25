@@ -559,6 +559,12 @@ __skip_init:
      */
     call _premain_init
 
+#if !(defined(CPU_SERIES) && CPU_SERIES == 100)
+    /* BPU cold bringup need time, so enable BPU before enter to main */
+    li t0, MMISC_CTL_BPU
+    csrs CSR_MMISC_CTL, t0
+#endif
+
     // Interrupt is still disabled here
     /* ===== Call SMP Main Function  ===== */
     /* argc = argv = 0 */
