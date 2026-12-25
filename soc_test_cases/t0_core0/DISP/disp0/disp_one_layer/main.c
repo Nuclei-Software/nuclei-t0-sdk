@@ -9,7 +9,7 @@ extern uint32_t subtitle_roll_cnt;
 #define SUBTITLE_CHINES_COLOR       0xFF03     // for AL88
 #define SUBTITLE_NUM_COLOR          0xFF01     // for AL88
 
-void DISP_IRQHandler(void) {
+void DISP0_IRQHandler(void) {
     if(__HAL_DISP_GET_IT_SOURCE(&DISP_Handler,DISP_ISR_RRIF) == DISP_ISR_RRIF) {
         __HAL_DISP_CLEAR_FLAG(&DISP_Handler,DISP_ICR_CRRIF);
     }else if(__HAL_DISP_GET_IT_SOURCE(&DISP_Handler,DISP_ISR_TERRIF) == DISP_ISR_TERRIF) {
@@ -64,7 +64,7 @@ void main(void)
 
     ECLIC_Register_IRQ(DISP0_IRQn, ECLIC_NON_VECTOR_INTERRUPT,
                                     ECLIC_LEVEL_TRIGGER, 1, 1,
-                                    DISP_IRQHandler);
+                                    DISP0_IRQHandler);
 
     printf("DISP register Start!\r\n");
     LCD_Init(ONE_LAYER);

@@ -5,7 +5,7 @@ extern _disp_dev lcddisp;
 extern DISP_HandleTypeDef  DISP_Handler;
 extern DISP_LayerCfgTypeDef pLayerCfg;
 
-void DISP_IRQHandler(void) {
+void DISP0_IRQHandler(void) {
     if(__HAL_DISP_GET_IT_SOURCE(&DISP_Handler,DISP_ISR_RRIF) == DISP_ISR_RRIF) {
         __HAL_DISP_CLEAR_FLAG(&DISP_Handler,DISP_ICR_CRRIF);
     }else if(__HAL_DISP_GET_IT_SOURCE(&DISP_Handler,DISP_ISR_TERRIF) == DISP_ISR_TERRIF) {
@@ -53,7 +53,7 @@ void main(void)
 
     ECLIC_Register_IRQ(DISP0_IRQn, ECLIC_NON_VECTOR_INTERRUPT,
                                     ECLIC_LEVEL_TRIGGER, 1, 1,
-                                    DISP_IRQHandler);
+                                    DISP0_IRQHandler);
 
     printf("DISP register Start!\r\n");
     LCD_Init(ONE_LAYER);

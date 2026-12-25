@@ -559,8 +559,11 @@ void LCD_Init(uint32_t layernum)
     pLayerCfg.FBStartAddress += ((lcddisp.pwidth * lcddisp.pheight - 0) * pixel_bytes_len - 1);
 #endif
 
+#if defined(SOC_ADDRESS_HIGH_VALID) && SOC_ADDRESS_HIGH_VALID == 1
+    pLayerCfg.FBHighAddr = CAL_ADDR_HI(DISP_LAYER1_BUFFER_ADDR);
+#else
     pLayerCfg.FBHighAddr = 0;
-
+#endif
     pLayerCfg.ImageWidth = lcddisp.pwidth;        // Set color frame buffer width
     pLayerCfg.ImageHeight = lcddisp.pheight;      // Set color frame buffer height
     pLayerCfg.Backcolor.Red = 0x3f;

@@ -87,14 +87,14 @@ extern DISP_HandleTypeDef DISP_Handler;
 
 //TM 4.3 inch 480*272 new
 #if 1
-#define HSW    4  //MAX:-  MIN:2 TYP:4
-#define VSW    4  //MAX:-  MIN:2 TYP:4
-#define HBP    43 //MAX:64  MIN:30 TYP:43
-#define VBP    12 //MAX:64  MIN:2 TYP:12
-#define HFP    8  //MAX:64  MIN:2 TYP:8
-#define VFP    8  //MAX:64 MIN:2 TYP:8
-#define WIDTH  480//120 
-#define HEIGHT 272//272
+#define HSW    4    //MAX:-  MIN:2 TYP:4
+#define VSW    4    //MAX:-  MIN:2 TYP:4
+#define HBP    43   //MAX:64  MIN:30 TYP:43
+#define VBP    12   //MAX:64  MIN:2 TYP:12
+#define HFP    8    //MAX:64  MIN:2 TYP:8
+#define VFP    8    //MAX:64 MIN:2 TYP:8
+#define WIDTH  480  //
+#define HEIGHT 272  //
 #endif
 
 //TM 4.3 inch 480*272 old
