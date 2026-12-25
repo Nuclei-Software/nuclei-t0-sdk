@@ -41,6 +41,16 @@ MEMORY
 REGION_ALIAS("ROM", flash)
 REGION_ALIAS("RAM", ram)
 
+PHDRS
+{
+  text PT_LOAD FLAGS(5);
+  data PT_LOAD FLAGS(6);
+  ram  PT_LOAD FLAGS(6);
+  noncacheable PT_LOAD FLAGS(6);
+  lcd PT_LOAD FLAGS(6);
+  stack PT_LOAD FLAGS(6);
+}
+
 SECTIONS
 {
   /* To provide symbol __STACK_SIZE, __HEAP_SIZE and __SMP_CPU_CNT */
@@ -60,7 +70,7 @@ SECTIONS
     *(.text.init)
     KEEP (*(SORT_NONE(.init)))
     . = ALIGN(4);
-  } >ROM AT>ROM
+  } >ROM AT>ROM :text
 
   /* Code section located at ROM */
   .text           :
@@ -134,14 +144,14 @@ SECTIONS
     KEEP (*(EXCLUDE_FILE (*crtend.o *crtend?.o ) .dtors))
     KEEP (*(SORT(.dtors.*)))
     KEEP (*(.dtors))
-  } >ROM AT>ROM
+  } >ROM AT>ROM :text
 
   .riscv.jvt  :
   {
     /* https://github.com/riscv-non-isa/riscv-elf-psabi-doc/pull/349 */
     PROVIDE( __jvt_base$ = ALIGN(64) );
     *(.riscv.jvt .riscv.jvt.*)
-  } >ROM AT>ROM
+  } >ROM AT>ROM :text
 
   PROVIDE( _ilm_lma = LOADADDR(.text) );
   PROVIDE( _ilm = ADDR(.text) );
@@ -175,13 +185,13 @@ SECTIONS
     KEEP(*(SORT(.usbh_class_info*)))
     __usbh_class_info_end__ = .;
     . = ALIGN(8);
-  } >RAM AT>ROM
+  } >RAM AT>ROM :data
 
   .tdata           : ALIGN(8)
   {
     PROVIDE( __tls_base = . );
     *(.tdata .tdata.* .gnu.linkonce.td.*)
-  } >RAM AT>ROM
+  } >RAM AT>ROM :data
 
   PROVIDE( _data_lma = LOADADDR(.data) );
   PROVIDE( _data = ADDR(.data) );
@@ -196,12 +206,12 @@ SECTIONS
     *(.tbss .tbss.* .gnu.linkonce.tb.*)
     *(.tcommon)
     PROVIDE( __tls_end = . );
-  } >RAM AT>RAM
+  } >RAM AT>RAM :ram
 
   .tbss_space (NOLOAD) : ALIGN(8)
   {
     . = . + SIZEOF(.tbss);
-  } >RAM AT>RAM
+  } >RAM AT>RAM :ram
 
   .bss (NOLOAD)   : ALIGN(8)
   {
@@ -211,7 +221,7 @@ SECTIONS
     *(.gnu.linkonce.b.*)
     *(COMMON)
     . = ALIGN(4);
-  } >RAM AT>RAM
+  } >RAM AT>RAM :ram
 
   PROVIDE( _end = . );
   PROVIDE( end = . );
@@ -227,7 +237,7 @@ SECTIONS
     *(.noncacheable .noncacheable.*)
     . = ALIGN(64);
     PROVIDE( __noncacheable_end__ = . );
-  } >noncacheable
+  } >noncacheable :noncacheable
 
   /* Bounds of the whole noncacheable memory region, used by the application
    * to program the PMA window (the section symbols above only cover the
@@ -240,7 +250,7 @@ SECTIONS
   {
     PROVIDE(gImage_LCD280 = .);
     *(.lcd_image)
-  } >sram
+  } >sram :lcd
 
   /* Nuclei C Runtime Library requirements:
    * 1. heap need to be align at 16 bytes
@@ -261,7 +271,7 @@ SECTIONS
     . += __HEAP_SIZE;
     . = ALIGN(16);
     PROVIDE( __heap_limit = . );
-  } >RAM AT>RAM
+  } >RAM AT>RAM :ram
 
   .stack ORIGIN(RAM) + LENGTH(RAM) - __TOT_STACK_SIZE (NOLOAD) :
   {
@@ -280,5 +290,5 @@ SECTIONS
     PROVIDE( __StackTop = . );
     PROVIDE( _sp = . );
     PROVIDE( __rt_rvstack = . );
-  } >RAM AT>RAM
+  } >RAM AT>RAM :stack
 }
