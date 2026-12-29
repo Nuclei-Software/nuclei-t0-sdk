@@ -1461,6 +1461,7 @@ void nacc_waiting_full_trans_done(void)
 {
 #ifndef NACC_USE_INTERRUPT_MODE
     while (nacc_get_it_status(&nacc_hdl, NACC_REG_NACC_INT_STATUS_FULL_TRANS_DONE_INTR) == RESET);
+    nacc_clear_it_pending_bit(&nacc_hdl, NACC_REG_NACC_INT_STATUS_FULL_TRANS_DONE_INTR);
 #else
     while (!full_trans_done_flg);
     full_trans_done_flg = 0;
