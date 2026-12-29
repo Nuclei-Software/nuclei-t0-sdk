@@ -352,9 +352,11 @@ int8_t nacc_dma_params_init(NACC_HandleTypeDef *hnacc)
 
     in_fm_split_width_max = 20;
     if (hnacc->Broadcast.data_in_type == 1) {
-      out_fm_ch *= 2;
       in_fm_ch *= 2;
       in_fm_split_width_max = 10;
+    }
+    if (hnacc->Broadcast.data_out_type == 1) {
+      out_fm_ch *= 2;
     }
 
     /* NACC memory base configuration */
