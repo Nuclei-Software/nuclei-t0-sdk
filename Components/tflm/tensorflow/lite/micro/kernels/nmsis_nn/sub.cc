@@ -99,6 +99,30 @@ TfLiteStatus EvalSub(TfLiteContext* context, TfLiteNode* node,
   return kTfLiteOk;
 }
 
+void EvalSubQuantizedReferenceInt8(const ArithmeticParams& op_params,
+                                   bool need_broadcast,
+                                   const TfLiteEvalTensor* input1,
+                                   const TfLiteEvalTensor* input2,
+                                   TfLiteEvalTensor* output) {
+  if (need_broadcast) {
+    reference_ops::BroadcastQuantSubSlow(
+        op_params, tflite::micro::GetTensorShape(input1),
+        tflite::micro::GetTensorData<int8_t>(input1),
+        tflite::micro::GetTensorShape(input2),
+        tflite::micro::GetTensorData<int8_t>(input2),
+        tflite::micro::GetTensorShape(output),
+        tflite::micro::GetTensorData<int8_t>(output));
+  } else {
+    reference_ops::Sub(
+        op_params, tflite::micro::GetTensorShape(input1),
+        tflite::micro::GetTensorData<int8_t>(input1),
+        tflite::micro::GetTensorShape(input2),
+        tflite::micro::GetTensorData<int8_t>(input2),
+        tflite::micro::GetTensorShape(output),
+        tflite::micro::GetTensorData<int8_t>(output));
+  }
+}
+
 TfLiteStatus EvalSubQuantized(TfLiteContext* context, TfLiteNode* node,
                               TfLiteSubParams* params, const OpDataSub* data,
                               const TfLiteEvalTensor* input1,
@@ -124,21 +148,23 @@ TfLiteStatus EvalSubQuantized(TfLiteContext* context, TfLiteNode* node,
   switch (output->type) {
     case kTfLiteInt8: {
 #ifdef USE_NACC
-      #define DIMS_COUNT 4 // [n, h, w, c]
-
+      constexpr int kDimsCount = 4; // [n, h, w, c]
       RuntimeShape shape0 = tflite::micro::GetTensorShape(input1);
       RuntimeShape shape1 = tflite::micro::GetTensorShape(input2);
+      if (shape0.DimensionsCount() > kDimsCount ||
+          shape1.DimensionsCount() > kDimsCount) {
+        EvalSubQuantizedReferenceInt8(op_params, need_broadcast, input1, input2,
+                                      output);
+        break;
+      }
 
-      TFLITE_DCHECK_LE(shape0.DimensionsCount(), DIMS_COUNT);
-      TFLITE_DCHECK_LE(shape1.DimensionsCount(), DIMS_COUNT);
-
-      auto extended_shape0 = RuntimeShape::ExtendedShape(DIMS_COUNT, shape0);
-      auto extended_shape1 = RuntimeShape::ExtendedShape(DIMS_COUNT, shape1);
+      auto extended_shape0 = RuntimeShape::ExtendedShape(kDimsCount, shape0);
+      auto extended_shape1 = RuntimeShape::ExtendedShape(kDimsCount, shape1);
 
       // [n, h, w, c]
-      int32_t input1_dims[DIMS_COUNT];
-      int32_t input2_dims[DIMS_COUNT];
-      for (int i = 0; i < DIMS_COUNT; ++i) {
+      int32_t input1_dims[kDimsCount];
+      int32_t input2_dims[kDimsCount];
+      for (int i = 0; i < kDimsCount; ++i) {
         input1_dims[i] = extended_shape0.Dims(i);
         input2_dims[i] = extended_shape1.Dims(i);
       }
@@ -183,52 +209,31 @@ TfLiteStatus EvalSubQuantized(TfLiteContext* context, TfLiteNode* node,
         }
       }
 
-    /* Back to generic and slow way */
-    if (op_params.broadcast_category == BroadcastableOpCategory::kGenericBroadcast ||
-        op_params.broadcast_category == BroadcastableOpCategory::kFirstInputBroadcastsFast ||
-        broadcast_flag == -2) {
-        tflite::micro::reference_ops::BroadcastQuantSubSlow(
-          op_params, tflite::micro::GetTensorShape(input1),
-          tflite::micro::GetTensorData<int8_t>(input1),
-          tflite::micro::GetTensorShape(input2),
-          tflite::micro::GetTensorData<int8_t>(input2),
-          tflite::micro::GetTensorShape(output),
-          tflite::micro::GetTensorData<int8_t>(output));
-    } else {
-
-      riscv_elementwise_sub_s8(
-          tflite::micro::GetTensorData<int8_t>(input1),
-          tflite::micro::GetTensorData<int8_t>(input2), op_params.input1_offset,
-          op_params.input1_multiplier, op_params.input1_shift,
-          op_params.input2_offset, op_params.input2_multiplier,
-          op_params.input2_shift, op_params.left_shift,
-          tflite::micro::GetTensorData<int8_t>(output), op_params.output_offset,
-          op_params.output_multiplier, op_params.output_shift,
-          op_params.quantized_activation_min, op_params.quantized_activation_max,
-          extended_shape0.DimensionsCount(),
-          input1_dims,
-          input2_dims,
-          broadcast_flag
-      );
-    }
-#else
-      if (need_broadcast) {
-        tflite::micro::reference_ops::BroadcastQuantSubSlow(
-            op_params, tflite::micro::GetTensorShape(input1),
-            tflite::micro::GetTensorData<int8_t>(input1),
-            tflite::micro::GetTensorShape(input2),
-            tflite::micro::GetTensorData<int8_t>(input2),
-            tflite::micro::GetTensorShape(output),
-            tflite::micro::GetTensorData<int8_t>(output));
+      /* Back to generic and slow way */
+      if (op_params.broadcast_category == BroadcastableOpCategory::kGenericBroadcast ||
+          op_params.broadcast_category == BroadcastableOpCategory::kFirstInputBroadcastsFast ||
+          broadcast_flag == -2) {
+        EvalSubQuantizedReferenceInt8(op_params, need_broadcast, input1, input2,
+                                      output);
       } else {
-        tflite::micro::reference_ops::Sub(
-            op_params, tflite::micro::GetTensorShape(input1),
+        riscv_elementwise_sub_s8(
             tflite::micro::GetTensorData<int8_t>(input1),
-            tflite::micro::GetTensorShape(input2),
-            tflite::micro::GetTensorData<int8_t>(input2),
-            tflite::micro::GetTensorShape(output),
-            tflite::micro::GetTensorData<int8_t>(output));
+            tflite::micro::GetTensorData<int8_t>(input2), op_params.input1_offset,
+            op_params.input1_multiplier, op_params.input1_shift,
+            op_params.input2_offset, op_params.input2_multiplier,
+            op_params.input2_shift, op_params.left_shift,
+            tflite::micro::GetTensorData<int8_t>(output), op_params.output_offset,
+            op_params.output_multiplier, op_params.output_shift,
+            op_params.quantized_activation_min, op_params.quantized_activation_max,
+            extended_shape0.DimensionsCount(),
+            input1_dims,
+            input2_dims,
+            broadcast_flag
+        );
       }
+#else
+      EvalSubQuantizedReferenceInt8(op_params, need_broadcast, input1, input2,
+                                    output);
 #endif
       break;
     }

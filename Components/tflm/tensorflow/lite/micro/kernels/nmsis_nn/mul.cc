@@ -29,6 +29,29 @@ namespace tflite {
 namespace micro {
 namespace {
 
+void EvalQuantizedReference(const ArithmeticParams& op_params,
+                            const TfLiteEvalTensor* input1,
+                            const TfLiteEvalTensor* input2,
+                            TfLiteEvalTensor* output) {
+  if (input1->type == kTfLiteInt8) {
+    reference_integer_ops::BroadcastMul4DSlow(
+        op_params, tflite::micro::GetTensorShape(input1),
+        tflite::micro::GetTensorData<int8_t>(input1),
+        tflite::micro::GetTensorShape(input2),
+        tflite::micro::GetTensorData<int8_t>(input2),
+        tflite::micro::GetTensorShape(output),
+        tflite::micro::GetTensorData<int8_t>(output));
+  } else if (input1->type == kTfLiteInt16) {
+    reference_integer_ops::BroadcastMul4DSlow(
+        op_params, tflite::micro::GetTensorShape(input1),
+        tflite::micro::GetTensorData<int16_t>(input1),
+        tflite::micro::GetTensorShape(input2),
+        tflite::micro::GetTensorData<int16_t>(input2),
+        tflite::micro::GetTensorShape(output),
+        tflite::micro::GetTensorData<int16_t>(output));
+  }
+}
+
 void EvalQuantized(TfLiteContext* context, TfLiteNode* node,
                    const OpDataMul* data, const TfLiteEvalTensor* input1,
                    const TfLiteEvalTensor* input2, TfLiteEvalTensor* output) {
@@ -43,87 +66,83 @@ void EvalQuantized(TfLiteContext* context, TfLiteNode* node,
   op_params.output_multiplier = data->output_multiplier;
   op_params.output_shift = data->output_shift;
 
+  bool need_broadcast = reference_ops::ProcessBroadcastShapes(
+      tflite::micro::GetTensorShape(input1),
+      tflite::micro::GetTensorShape(input2), &op_params);
+
 #ifdef USE_NACC
-	  bool need_broadcast = reference_ops::ProcessBroadcastShapes(
-	      tflite::micro::GetTensorShape(input1),
-	      tflite::micro::GetTensorShape(input2), &op_params);
-      /* if it's firstInputBroadcastsFast, need exchange input1 and input2 */
-      if (op_params.broadcast_category ==
-          BroadcastableOpCategory::kFirstInputBroadcastsFast) {
-          std::swap(input1, input2);
-          std::swap(op_params.input1_offset, op_params.input2_offset);
-      }
-      #define DIMS_COUNT 4 // [n, h, w, c]
+  /* if it's firstInputBroadcastsFast, need exchange input1 and input2 */
+  if (op_params.broadcast_category ==
+      BroadcastableOpCategory::kFirstInputBroadcastsFast) {
+    std::swap(input1, input2);
+    std::swap(op_params.input1_offset, op_params.input2_offset);
+  }
 
-      RuntimeShape shape0 = tflite::micro::GetTensorShape(input1);
-      RuntimeShape shape1 = tflite::micro::GetTensorShape(input2);
+  constexpr int kDimsCount = 4; // [n, h, w, c]
+  RuntimeShape shape0 = tflite::micro::GetTensorShape(input1);
+  RuntimeShape shape1 = tflite::micro::GetTensorShape(input2);
+  if (shape0.DimensionsCount() > kDimsCount ||
+      shape1.DimensionsCount() > kDimsCount) {
+    EvalQuantizedReference(op_params, input1, input2, output);
+    return;
+  }
 
-      TFLITE_DCHECK_LE(shape0.DimensionsCount(), DIMS_COUNT);
-      TFLITE_DCHECK_LE(shape1.DimensionsCount(), DIMS_COUNT);
+  auto extended_shape0 = RuntimeShape::ExtendedShape(kDimsCount, shape0);
+  auto extended_shape1 = RuntimeShape::ExtendedShape(kDimsCount, shape1);
 
-      auto extended_shape0 = RuntimeShape::ExtendedShape(DIMS_COUNT, shape0);
-      auto extended_shape1 = RuntimeShape::ExtendedShape(DIMS_COUNT, shape1);
+  // [n, h, w, c]
+  int32_t input1_dims[kDimsCount];
+  int32_t input2_dims[kDimsCount];
+  for (int i = 0; i < kDimsCount; ++i) {
+    input1_dims[i] = extended_shape0.Dims(i);
+    input2_dims[i] = extended_shape1.Dims(i);
+  }
 
-      // [n, h, w, c]
-      int32_t input1_dims[DIMS_COUNT];
-      int32_t input2_dims[DIMS_COUNT];
-      for (int i = 0; i < DIMS_COUNT; ++i) {
-        input1_dims[i] = extended_shape0.Dims(i);
-        input2_dims[i] = extended_shape1.Dims(i);
-      }
+  /*
+   * broadcast_flag = -2 : broadcast but not match any pattern
+   * broadcast_flag = -1 : no broadcast
+   * broadcast_flag = 0 : broadcast_fm_ch    (eg: in1_dims = (28, 28, 32), in2_dims = (1, 1, 32))
+   * broadcast_flag = 1 : broadcast_fm_w_ch  (eg: in1_dims = (28, 28, 32), in2_dims = (1, 28, 32)
+   * broadcast_flag = 2 : broadcast_fm_h_ch  (eg: in1_dims = (28, 28, 32), in2_dims = (28, 1, 32)
+   * broadcast_flag = 3 : broadcast_fix_data (eg: in1_dims = (28, 28, 32), in2_dims = (1, 1, 1)
+   * broadcast_flag = 4 : broadcast_fm_w     (eg: in1_dims = (28, 28, 32), in2_dims = (1, 28, 1)
+   * broadcast_flag = 5 : broadcast_fm_h     (eg: in1_dims = (28, 28, 32), in2_dims = (28, 1, 1)
+   * broadcast_flag = 6 : broadcast_fm_w_h   (eg: in1_dims = (28, 28, 32), in2_dims = (28, 28, 1)
+   */
+  int32_t broadcast_flag = -1; // no broadcast
+  if (need_broadcast) {
+    int32_t input1_h = input1_dims[1];
+    int32_t input1_w = input1_dims[2];
+    int32_t input1_c = input1_dims[3];
 
-      /*
-       * broadcast_flag = -2 : broadcast but not match any pattern
-       * broadcast_flag = -1 : no broadcast
-       * broadcast_flag = 0 : broadcast_fm_ch    (eg: in1_dims = (28, 28, 32), in2_dims = (1, 1, 32))
-       * broadcast_flag = 1 : broadcast_fm_w_ch  (eg: in1_dims = (28, 28, 32), in2_dims = (1, 28, 32)
-       * broadcast_flag = 2 : broadcast_fm_h_ch  (eg: in1_dims = (28, 28, 32), in2_dims = (28, 1, 32)
-       * broadcast_flag = 3 : broadcast_fix_data (eg: in1_dims = (28, 28, 32), in2_dims = (1, 1, 1)
-       * broadcast_flag = 4 : broadcast_fm_w     (eg: in1_dims = (28, 28, 32), in2_dims = (1, 28, 1)
-       * broadcast_flag = 5 : broadcast_fm_h     (eg: in1_dims = (28, 28, 32), in2_dims = (28, 1, 1)
-       * broadcast_flag = 6 : broadcast_fm_w_h   (eg: in1_dims = (28, 28, 32), in2_dims = (28, 28, 1)
-       */
-      int32_t broadcast_flag = -1; // no broadcast
-      if (need_broadcast) {
-        int32_t input1_h = input1_dims[1];
-        int32_t input1_w = input1_dims[2];
-        int32_t input1_c = input1_dims[3];
+    int32_t input2_h = input2_dims[1];
+    int32_t input2_w = input2_dims[2];
+    int32_t input2_c = input2_dims[3];
 
-        int32_t input2_h = input2_dims[1];
-        int32_t input2_w = input2_dims[2];
-        int32_t input2_c = input2_dims[3];
+    if (input2_h == 1 && input2_w == 1 && input2_c == input1_c) {
+      broadcast_flag = 0;   // broadcast_fm_ch
+    } else if (input2_h == 1 && input2_w == input1_w && input2_c == input1_c) {
+      broadcast_flag = 1;   // broadcast_fm_w_ch
+    } else if (input2_h == input1_h && input2_w == 1 && input2_c == input1_c) {
+      broadcast_flag = 2;   // broadcast_fm_h_ch
+    } else if (input2_h == 1 && input2_w == 1 && input2_c == 1) {
+      broadcast_flag = 3;   // broadcast_fix_data
+    } else if (input2_h == 1 && input2_w == input1_w && input2_c == 1) {
+      broadcast_flag = 4;   // broadcast_fm_w
+    } else if (input2_h == input1_h && input2_w == 1 && input2_c == 1) {
+      broadcast_flag = 5;   // broadcast_fm_h
+    } else if (input2_h == input1_h && input2_w == input1_w && input2_c == 1) {
+      broadcast_flag = 6;   // broadcast_fm_w_h
+    } else {
+      broadcast_flag = -2;  // others
+    }
+  }
 
-        if (input2_h == 1 && input2_w == 1 && input2_c == input1_c) {
-          broadcast_flag = 0;   // broadcast_fm_ch
-        } else if (input2_h == 1 && input2_w == input1_w && input2_c == input1_c) {
-          broadcast_flag = 1;   // broadcast_fm_w_ch
-        } else if (input2_h == input1_h && input2_w == 1 && input2_c == input1_c) {
-          broadcast_flag = 2;   // broadcast_fm_h_ch
-        } else if (input2_h == 1 && input2_w == 1 && input2_c == 1) {
-          broadcast_flag = 3;   // broadcast_fix_data
-        } else if (input2_h == 1 && input2_w == input1_w && input2_c == 1) {
-          broadcast_flag = 4;   // broadcast_fm_w
-        } else if (input2_h == input1_h && input2_w == 1 && input2_c == 1) {
-          broadcast_flag = 5;   // broadcast_fm_h
-        } else if (input2_h == input1_h && input2_w == input1_w && input2_c == 1) {
-          broadcast_flag = 6;   // broadcast_fm_w_h
-        } else {
-          broadcast_flag = -2;  // others
-        }
-      }
   if (input1->type == kTfLiteInt8) {
     /* Back to generic and slow way */
     if (op_params.broadcast_category == BroadcastableOpCategory::kGenericBroadcast || broadcast_flag == -2) {
-      reference_integer_ops::BroadcastMul4DSlow(
-          op_params, tflite::micro::GetTensorShape(input1),
-          tflite::micro::GetTensorData<int8_t>(input1),
-          tflite::micro::GetTensorShape(input2),
-          tflite::micro::GetTensorData<int8_t>(input2),
-          tflite::micro::GetTensorShape(output),
-          tflite::micro::GetTensorData<int8_t>(output));
+      EvalQuantizedReference(op_params, input1, input2, output);
     } else {
-
-
       riscv_elementwise_mul_s8(
           tflite::micro::GetTensorData<int8_t>(input1),
           tflite::micro::GetTensorData<int8_t>(input2), op_params.input1_offset,
@@ -138,64 +157,8 @@ void EvalQuantized(TfLiteContext* context, TfLiteNode* node,
     }
   } else if (input1->type == kTfLiteInt16) {
     if (need_broadcast) {
-        reference_integer_ops::BroadcastMul4DSlow(
-            op_params, tflite::micro::GetTensorShape(input1),
-            tflite::micro::GetTensorData<int16_t>(input1),
-            tflite::micro::GetTensorShape(input2),
-            tflite::micro::GetTensorData<int16_t>(input2),
-            tflite::micro::GetTensorShape(output),
-            tflite::micro::GetTensorData<int16_t>(output));
+      EvalQuantizedReference(op_params, input1, input2, output);
     } else {
-        riscv_elementwise_mul_s16(
-            tflite::micro::GetTensorData<int16_t>(input1),
-            tflite::micro::GetTensorData<int16_t>(input2),
-            op_params.input1_offset, op_params.input2_offset,
-            tflite::micro::GetTensorData<int16_t>(output),
-            op_params.output_offset, op_params.output_multiplier,
-            op_params.output_shift, op_params.quantized_activation_min,
-            op_params.quantized_activation_max,
-            MatchingElementsSize(tflite::micro::GetTensorShape(input1),
-                                tflite::micro::GetTensorShape(input2),
-                                tflite::micro::GetTensorShape(output)));
-    }
-  }
-#else
- bool need_broadcast = reference_ops::ProcessBroadcastShapes(
-      tflite::micro::GetTensorShape(input1),
-      tflite::micro::GetTensorShape(input2), &op_params);
-
-  if (need_broadcast) {
-    if (input1->type == kTfLiteInt8) {
-      reference_integer_ops::BroadcastMul4DSlow(
-          op_params, tflite::micro::GetTensorShape(input1),
-          tflite::micro::GetTensorData<int8_t>(input1),
-          tflite::micro::GetTensorShape(input2),
-          tflite::micro::GetTensorData<int8_t>(input2),
-          tflite::micro::GetTensorShape(output),
-          tflite::micro::GetTensorData<int8_t>(output));
-    } else if (input1->type == kTfLiteInt16) {
-      reference_integer_ops::BroadcastMul4DSlow(
-          op_params, tflite::micro::GetTensorShape(input1),
-          tflite::micro::GetTensorData<int16_t>(input1),
-          tflite::micro::GetTensorShape(input2),
-          tflite::micro::GetTensorData<int16_t>(input2),
-          tflite::micro::GetTensorShape(output),
-          tflite::micro::GetTensorData<int16_t>(output));
-    }
-
-  } else {
-    if (input1->type == kTfLiteInt8) {
-      riscv_elementwise_mul_s8(
-          tflite::micro::GetTensorData<int8_t>(input1),
-          tflite::micro::GetTensorData<int8_t>(input2), op_params.input1_offset,
-          op_params.input2_offset, tflite::micro::GetTensorData<int8_t>(output),
-          op_params.output_offset, op_params.output_multiplier,
-          op_params.output_shift, op_params.quantized_activation_min,
-          op_params.quantized_activation_max,
-          MatchingElementsSize(tflite::micro::GetTensorShape(input1),
-                               tflite::micro::GetTensorShape(input2),
-                               tflite::micro::GetTensorShape(output)));
-    } else if (input1->type == kTfLiteInt16) {
       riscv_elementwise_mul_s16(
           tflite::micro::GetTensorData<int16_t>(input1),
           tflite::micro::GetTensorData<int16_t>(input2),
@@ -205,9 +168,36 @@ void EvalQuantized(TfLiteContext* context, TfLiteNode* node,
           op_params.output_shift, op_params.quantized_activation_min,
           op_params.quantized_activation_max,
           MatchingElementsSize(tflite::micro::GetTensorShape(input1),
-                               tflite::micro::GetTensorShape(input2),
-                               tflite::micro::GetTensorShape(output)));
+                              tflite::micro::GetTensorShape(input2),
+                              tflite::micro::GetTensorShape(output)));
     }
+  }
+#else
+  if (need_broadcast) {
+    EvalQuantizedReference(op_params, input1, input2, output);
+  } else if (input1->type == kTfLiteInt8) {
+    riscv_elementwise_mul_s8(
+        tflite::micro::GetTensorData<int8_t>(input1),
+        tflite::micro::GetTensorData<int8_t>(input2), op_params.input1_offset,
+        op_params.input2_offset, tflite::micro::GetTensorData<int8_t>(output),
+        op_params.output_offset, op_params.output_multiplier,
+        op_params.output_shift, op_params.quantized_activation_min,
+        op_params.quantized_activation_max,
+        MatchingElementsSize(tflite::micro::GetTensorShape(input1),
+                             tflite::micro::GetTensorShape(input2),
+                             tflite::micro::GetTensorShape(output)));
+  } else if (input1->type == kTfLiteInt16) {
+    riscv_elementwise_mul_s16(
+        tflite::micro::GetTensorData<int16_t>(input1),
+        tflite::micro::GetTensorData<int16_t>(input2),
+        op_params.input1_offset, op_params.input2_offset,
+        tflite::micro::GetTensorData<int16_t>(output),
+        op_params.output_offset, op_params.output_multiplier,
+        op_params.output_shift, op_params.quantized_activation_min,
+        op_params.quantized_activation_max,
+        MatchingElementsSize(tflite::micro::GetTensorShape(input1),
+                             tflite::micro::GetTensorShape(input2),
+                             tflite::micro::GetTensorShape(output)));
   }
 #endif
 }
