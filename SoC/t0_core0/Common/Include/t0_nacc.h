@@ -1199,6 +1199,20 @@ void nacc_it_config(NACC_HandleTypeDef *hnacc, ControlStatus NewState, uint32_t 
   */
 FlagStatus nacc_get_it_status(NACC_HandleTypeDef *hnacc, uint32_t NACC_IT);
 
+/* Shared NACC instance used by the driver helpers and the firmware library */
+extern NACC_HandleTypeDef nacc_hdl;
+
+/* Wait until the current NACC transfer completes (polling or interrupt mode) */
+void nacc_waiting_full_trans_done(void);
+
+#ifdef NACC_USE_INTERRUPT_MODE
+/* Default NACC interrupt handler - weak, an application may override it */
+void NACC0_IRQHandler(void);
+
+/* Register NACC0_IRQHandler on the ECLIC vector table */
+void register_nacc_irq(void);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

@@ -70,12 +70,9 @@ riscv_nmsis_nn_status riscv_convolve_wrapper_s16(const nmsis_nn_context *ctx,
 
     conv_s16_layer_num++;
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_CONV_ALT)
+  extern void nacc_clk_en_and_rst(void);
   /* Indicate type of bias data. True means int32 else int64 */
   const bool is_int32_bias = bias_data->is_int32_bias;
-
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
-  extern void nacc_clk_en_and_rst(void);
 
   if (conv_s16_layer_num >= 0 && !is_int32_bias) {
     nacc_clk_en_and_rst();

@@ -66,7 +66,6 @@ int32_t softmax_layer_num = 0;
 
 #ifdef SCALAR_SOFTMAX_LUT
 
-
 #define EXP_LUT_SIZE         513      /* 512 segments, x = -16 + i/32 */
 
 // x ∈ [-16.0, 0], 513 points (one per 1/32)
@@ -291,7 +290,7 @@ void riscv_softmax_s8(const int8_t *input,
     const int8_t *pinput = input;
     int8_t *poutput = (int8_t *)output;
 #endif
-  {
+    {
     scalar_handler:
         const int32_t mask = (1 << shift);
 

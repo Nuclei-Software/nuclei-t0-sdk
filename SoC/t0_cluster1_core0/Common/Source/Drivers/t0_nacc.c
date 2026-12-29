@@ -1420,3 +1420,49 @@ FlagStatus nacc_get_it_status(NACC_HandleTypeDef *hnacc, uint32_t NACC_IT)
     /* Return the NACC_IT status */
     return bitstatus;
 }
+
+/* ---------------------------------------------------------------------------
+ * Shared NACC transfer instance and completion helpers
+ * ------------------------------------------------------------------------- */
+
+NACC_HandleTypeDef nacc_hdl;
+
+#ifdef NACC_USE_INTERRUPT_MODE
+
+static volatile uint8_t full_trans_done_flg = 0;
+
+__WEAK void NACC0_IRQHandler(void)
+{
+    /* NACC calculates finish interrupt */
+    if (nacc_get_it_status(&nacc_hdl, NACC_REG_NACC_INT_STATUS_FULL_TRANS_DONE_INTR) == SET) {
+        nacc_clear_it_pending_bit(&nacc_hdl, NACC_REG_NACC_INT_STATUS_FULL_TRANS_DONE_INTR);
+        full_trans_done_flg = 1;
+    } else if (nacc_get_it_status(&nacc_hdl, NACC_REG_NACC_INT_STATUS_BUS_WR_ERR_INTR) == SET) {
+        NSDK_DEBUG("Error: BUS_WR_ERR happened!\r\n");
+    } else if (nacc_get_it_status(&nacc_hdl, NACC_REG_NACC_INT_STATUS_BUS_RD_ERR_INTR) == SET) {
+        NSDK_DEBUG("Error: BUS_RD_ERR happened!\r\n");
+    }
+}
+
+/* register irq handler for nacc */
+void register_nacc_irq(void)
+{
+    /* enable global interrupt */
+    __enable_irq();
+    /* register interrupt NACC_IRQn */
+    ECLIC_Register_IRQ(NACC0_IRQn, ECLIC_NON_VECTOR_INTERRUPT,
+                       ECLIC_LEVEL_TRIGGER, 1, 1,
+                       NACC0_IRQHandler);
+}
+
+#endif /* NACC_USE_INTERRUPT_MODE */
+
+void nacc_waiting_full_trans_done(void)
+{
+#ifndef NACC_USE_INTERRUPT_MODE
+    while (nacc_get_it_status(&nacc_hdl, NACC_REG_NACC_INT_STATUS_FULL_TRANS_DONE_INTR) == RESET);
+#else
+    while (!full_trans_done_flg);
+    full_trans_done_flg = 0;
+#endif
+}

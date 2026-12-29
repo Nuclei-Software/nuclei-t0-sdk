@@ -122,10 +122,7 @@ riscv_nmsis_nn_status riscv_fully_connected_s16(const nmsis_nn_context *ctx,
 {
     fullyconnect_layer_num_s16++;
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_FULLYCONNECT_ALT)
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   if (fullyconnect_layer_num_s16 >= 0) {
 
     nacc_clk_en_and_rst();

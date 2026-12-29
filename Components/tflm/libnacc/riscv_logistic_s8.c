@@ -259,7 +259,6 @@ riscv_nmsis_nn_status riscv_logistic_s8(int32_t input_zero_point, int32_t input_
                                         int input_size, const int8_t* input_data,
                                         int8_t* output_data) {
     logistic_layer_num++;
-
   {
     scalar_handler:
     // Integer bits must be in sync with Prepare() function.

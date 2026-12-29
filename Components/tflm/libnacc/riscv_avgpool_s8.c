@@ -79,10 +79,7 @@ riscv_nmsis_nn_status riscv_avgpool_s8(const nmsis_nn_context *ctx,
 
     avg_pool_layer_num++;
 #ifdef NACC_AVGPOOL_ALT
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   /* The average pooling only support 2x2 */
   if (kernel_x == 2 && kernel_y == 2 && (avg_pool_layer_num >= 0)) {
     nacc_clk_en_and_rst();

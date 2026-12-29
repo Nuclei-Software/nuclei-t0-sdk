@@ -70,10 +70,7 @@ riscv_nmsis_nn_status riscv_nn_vec_mat_mul_result_acc_s8_s16(const int8_t *lhs,
 
    lstm_fully_layer_num++;
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_FULLYCONNECT_ALT)
-    extern NACC_HandleTypeDef nacc_hdl;
-    extern void nacc_waiting_full_trans_done(void);
     extern void nacc_clk_en_and_rst(void);
-
     if (lstm_fully_layer_num >= 0) {
 
     int16_t *dst_data_t = (int16_t *)malloc(rhs_rows * sizeof(int16_t));
@@ -133,7 +130,6 @@ riscv_nmsis_nn_status riscv_nn_vec_mat_mul_result_acc_s8_s16(const int8_t *lhs,
     } else {
         nacc_hdl.Broadcast.nacc_mode = 1;
     }
-
 
     nacc_hdl.ConParams.out_act.min = NN_Q15_MIN;
     nacc_hdl.ConParams.out_act.max = NN_Q15_MAX;

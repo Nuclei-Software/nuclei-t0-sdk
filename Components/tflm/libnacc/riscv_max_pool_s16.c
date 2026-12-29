@@ -77,10 +77,7 @@ riscv_nmsis_nn_status riscv_max_pool_s16(const nmsis_nn_context *ctx,
 
   max_pool_s16_layer_num++;
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_MAXPOOL_ALT)
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   if (max_pool_s16_layer_num >= 0) {
 
     nacc_clk_en_and_rst();

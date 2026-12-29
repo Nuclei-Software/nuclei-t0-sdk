@@ -69,10 +69,7 @@ riscv_nmsis_nn_status riscv_depthwise_conv_wrapper_s8(const nmsis_nn_context *ct
 {
     depth_layer_num++;
 #ifdef NACC_DEPTH_CONV_ALT
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   if (depth_layer_num >= 0) {
 
     nacc_clk_en_and_rst();

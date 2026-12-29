@@ -69,10 +69,7 @@ riscv_nmsis_nn_status riscv_elementwise_mul_s16(const int16_t *input_1_vect,
 {
   mul_s16_layer_num++;
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_ELEMENT_MUL_ALT)
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   if (mul_s16_layer_num >= 0) {
     nacc_clk_en_and_rst();
 

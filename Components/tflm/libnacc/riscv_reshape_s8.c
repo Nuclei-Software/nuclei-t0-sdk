@@ -60,10 +60,7 @@ void riscv_reshape_s8(const int8_t *input, int8_t *output, const uint32_t total_
 
   reshape_layer_num++;
 #ifdef NACC_RESHAPE_ALT
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   if (reshape_layer_num >= 0) {
     nacc_clk_en_and_rst();
 

@@ -29,7 +29,6 @@
  *
  * -------------------------------------------------------------------- */
 
-
 /**
  *  @ingroup groupSupport
  */
@@ -72,10 +71,7 @@ riscv_nmsis_nn_status riscv_elementwise_mul_s16_s8(const int16_t *input_1_vect,
 
   lstm_mul_s16_layer_num++;
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_ELEMENT_MUL_ALT)
-  extern NACC_HandleTypeDef nacc_hdl;
-  extern void nacc_waiting_full_trans_done(void);
   extern void nacc_clk_en_and_rst(void);
-
   if (lstm_mul_s16_layer_num >= 0) {
     nacc_clk_en_and_rst();
 
@@ -202,7 +198,6 @@ scalar_handler:
 #endif
         int32_t loop_count = block_size;
 
-
         for (int j = 0; j < loop_count; j++, input_1_vect++, input_2_vect++, output++)
         {
             /* C = A * B */
@@ -239,7 +234,6 @@ scalar_handler:
         }
 #endif
   }
-
 
   output += (batch_offset - 1) * block_size;
   }
