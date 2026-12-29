@@ -6,7 +6,7 @@
 #include "simple_conv_output_data_store.h"
 
 #define NACC_EXTRA_MEM_ADDR       (0x9a000000)
-#define NACC_EXTRA_MEM_LEN        (256 * 1024)
+#define NACC_EXTRA_MEM_LEN        (64 * 1024)
 
 #define STACK_SIZE            (2048)
 #define NACC_DATA_END_ADDR    (NACC_EXTRA_MEM_ADDR + NACC_EXTRA_MEM_LEN - STACK_SIZE)

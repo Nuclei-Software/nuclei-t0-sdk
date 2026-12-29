@@ -8,7 +8,7 @@ Each test case directory contains a ``readme.rst`` file, and each peripheral
 directory has an ``index.rst`` that groups its test cases. These files are
 collected into the Sphinx source tree by ``doc/_ext/external_content.py``.
 
-In total, 209 test case documents are provided for 33 peripherals.
+In total, 218 test case documents are provided for 34 peripherals.
 
 .. toctree::
    :maxdepth: 1
@@ -34,6 +34,7 @@ In total, 209 test case documents are provided for 33 peripherals.
    JPEG/index
    LGPIO/index
    MDIOS/index
+   NACC/index
    OPAMP/index
    RTC/index
    SDIO/index
