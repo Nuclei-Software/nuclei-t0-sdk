@@ -37,7 +37,7 @@ namespace mnist {
   tflite::MicroInterpreter* interpreter = nullptr;
   TfLiteTensor* input = nullptr;
   // An area of memory to use for input, output, and intermediate arrays.
-  constexpr int kTensorArenaSize = 4000 * 1024;
+  constexpr int kTensorArenaSize = 40 * 1024;
   static uint8_t tensor_arena[kTensorArenaSize];
 #ifdef DEBUG_CYCLE
   tflite::MicroProfiler profiler;
