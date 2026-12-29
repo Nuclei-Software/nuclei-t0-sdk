@@ -44,6 +44,28 @@
 #include "riscv_nnfunctions.h"
 #include "riscv_nnsupportfunctions.h"
 
+__STATIC_INLINE bool riscv_nn_is_convolve_1x1(const nmsis_nn_conv_params *conv_params,
+                                              const nmsis_nn_dims *input_dims,
+                                              const nmsis_nn_dims *filter_dims)
+{
+    return (conv_params->padding.w == 0) && (conv_params->padding.h == 0) && (filter_dims->w == 1) &&
+        (filter_dims->h == 1) && (conv_params->dilation.w == 1) && (conv_params->dilation.h == 1) &&
+        (input_dims->c == filter_dims->c);
+}
+
+__STATIC_INLINE bool riscv_nn_is_convolve_1x1_fast(const nmsis_nn_conv_params *conv_params)
+{
+    return (conv_params->stride.w == 1) && (conv_params->stride.h == 1);
+}
+
+__STATIC_INLINE bool riscv_nn_is_convolve_1_x_n_s8(const nmsis_nn_conv_params *conv_params,
+                                                   const nmsis_nn_dims *input_dims,
+                                                   const nmsis_nn_dims *filter_dims)
+{
+    return (input_dims->h == 1) && (conv_params->dilation.w == 1) && (filter_dims->h == 1) &&
+        ((conv_params->stride.w * input_dims->c) % 4 == 0) && (input_dims->c == filter_dims->c);
+}
+
 #define DEBUG 0
 #define LAYER_NUM 0
 
@@ -276,11 +298,9 @@ riscv_nmsis_nn_status riscv_convolve_wrapper_s8(const nmsis_nn_context *ctx,
   {
 scalar_handler:
     riscv_nmsis_nn_status ret;
-    if ((conv_params->padding.w == 0) && (conv_params->padding.h == 0) && (filter_dims->w == 1) &&
-        (filter_dims->h == 1) && (conv_params->dilation.w == 1 && conv_params->dilation.h == 1) &&
-        (input_dims->c == filter_dims->c))
+    if (riscv_nn_is_convolve_1x1(conv_params, input_dims, filter_dims))
     {
-        if ((conv_params->stride.w == 1) && (conv_params->stride.h == 1))
+        if (riscv_nn_is_convolve_1x1_fast(conv_params))
         {
             ret = riscv_convolve_1x1_s8_fast(ctx,
                                             conv_params,
@@ -309,8 +329,7 @@ scalar_handler:
                                        output_data);
         }
     }
-    else if ((input_dims->h == 1) && conv_params->dilation.w == 1 && (filter_dims->h == 1) &&
-             ((conv_params->stride.w * input_dims->c) % 4 == 0) && (input_dims->c == filter_dims->c))
+    else if (riscv_nn_is_convolve_1_x_n_s8(conv_params, input_dims, filter_dims))
     {
         ret = riscv_convolve_1_x_n_s8(ctx,
                                      conv_params,
