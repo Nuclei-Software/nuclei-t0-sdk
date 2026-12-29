@@ -199,20 +199,25 @@ def cmd_debug_to_soc_test_cases(args):
 
 
 def cmd_stress(args):
-    rc = stress_main(args.stress_args)
-    sys.exit(rc)
+    prog = '%s stress' % os.path.basename(sys.argv[0])
+    sys.exit(stress_main([], prog=prog))
 
 
 # ── main ────────────────────────────────────────────────────────────────────
 
 def main():
     argv = sys.argv[1:]
+    stress_prog = '%s stress' % os.path.basename(sys.argv[0])
     if argv and argv[0] == 'stress':
-        sys.exit(stress_main(argv[1:]))
+        sys.exit(stress_main(argv[1:], prog=stress_prog))
+    # Convenience: "tflite_cli.py run|compare|extract ..." is treated as
+    # "tflite_cli.py stress run|compare|extract ...".
+    if argv and argv[0] in ('run', 'compare', 'extract'):
+        sys.exit(stress_main(argv, prog=stress_prog))
 
     parser = argparse.ArgumentParser(
-        description='TFLite model analyser, ONNX converter, fusion & '
-                    'layer debugger')
+        description='TFLite model analyser, ONNX/PyTorch converter, fusion, '
+                    'code generator, layer debugger & stress test')
     sub = parser.add_subparsers(dest='command', required=True)
 
     # analyze
@@ -224,9 +229,9 @@ def main():
     ap.add_argument('--optimize', action='store_true', default=False,
                     help='optimize peak working set size')
     ap.add_argument('--calc-macs', action='store_true', default=True,
-                    help='calculate approximate MAC usage')
+                    help='calculate approximate MAC usage (default: on)')
     ap.add_argument('--calc-size', action='store_true', default=True,
-                    help='calculate parameter size')
+                    help='calculate parameter size (default: on)')
     ap.add_argument('--csv', default=None,
                     help='output model analysis in CSV format into folder')
     ap.add_argument('--plot', default=None,

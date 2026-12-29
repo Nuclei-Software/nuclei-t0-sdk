@@ -6,11 +6,12 @@ Implements operator fusion patterns for TFLite models, converting sequences of
 builtin operators into fused custom operators for more efficient inference.
 
 Usage:
-    # As a script
-    python tflite_fuse.py input.tflite output.tflite
+    # Through the tflite-tools CLI (recommended)
+    python tflite_cli.py fuse -i input.tflite -o output.tflite [-p PATTERN ...]
 
     # As a module
-    from tflite_fuse import fuse_model, FUSE_PATTERNS
+    python -m tflite_function.tflite_fuse input.tflite output.tflite
+    from tflite_function.tflite_fuse import fuse_model, FUSE_PATTERNS
     fused = fuse_model(model)
 """
 

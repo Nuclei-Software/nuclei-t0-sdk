@@ -78,7 +78,8 @@ Nuclei AI SDK 集成了 tflite-micro 框架，只支持量化好的tflite模型�
 ### 2.1 模型分析
 
 ```bash
-# 命令格式：tflite_cli.py analyze [-h] -i INPUT_PATH [-o OUTPUT] [--optimize] [--csv CSV] [--plot PLOT]
+# 命令格式：tflite_cli.py analyze [-h] -i INPUT_PATH [-o OUTPUT] [--optimize]
+#            [--calc-macs] [--calc-size] [--csv CSV] [--plot PLOT]
 
 # 查看 analyze 模块支持的命令
 $ python tflite_cli.py analyze --help
@@ -99,7 +100,7 @@ $ python tflite_cli.py analyze -i model.tflite -o optimized.tflite --optimize
 ### 2.2 算子融合
 
 ```bash
-# 命令格式：tflite_cli.py fuse    [-h] -i INPUT_PATH [-o OUTPUT] [-p PATTERN [...]]
+# 命令格式：tflite_cli.py fuse [-h] -i INPUT_PATH [-o OUTPUT] [-p PATTERN [PATTERN ...]]
 
 # 查看 fuse 模块支持的命令
 $ python tflite_cli.py fuse --help
@@ -120,7 +121,7 @@ $ python tflite_cli.py fuse -i model.tflite -o fused.tflite -p fuse_pad_conv
 3. 对比：运行 `debug layer-by-layer`：
 
 ```bash
-# 命令格式：tflite_cli.py debug [-h] {layer-by-layer,toheader} ...
+# 命令格式：tflite_cli.py debug [-h] {layer-by-layer,toheader,to_soc_test_cases} ...
 
 # 查看 debug 模块支持的命令
 $ python tflite_cli.py debug --help
@@ -149,7 +150,8 @@ $ python tflite_cli.py debug toheader --ref ref.bin -o ref_data_layer2.h --layer
 
 ```bash
 # 命令格式：tflite_cli.py debug to_soc_test_cases [-h] log [--out OUT] [--op OP]
-#                                            [--values-per-line N] [--shape HxWxC] [--dry-run]
+#            [--values-per-line N] [--input-batches N] [--broadcast-num N]
+#            [--broadcast-mode N] [--shape HxWxC] [--dry-run]
 
 # 自动识别算子，写入该算子对应的 soc_test_cases 目录
 $ python tflite_cli.py debug to_soc_test_cases run.log
@@ -346,7 +348,7 @@ PyTorch 相关选项：
 - 校准数据采用 PyTorch 的 NCHW 布局，与 ONNX 转换使用的 `[N, H, W, C]` 不同。
 - 量化采用 PyTorch PT2E 流程：`PT2EQuantizer` + `get_symmetric_quantization_config()`，激活 per-tensor、权重按 `--quant-type` 量化。
 - 转换结束后默认用 `tf.lite.Interpreter` 加载并推理一次做冒烟检查，成功时打印输入 dtype 与输出 shape；`--no-check` 可关闭。
-- 模型需要能被 `torch.export` 导出；遇到导出失败的算子，可先 `torch.jit.script` 成 TorchScript 再转换。
+- 模型需要能被 `torch.export` 导出；不支持 TorchScript（`torch.jit.script/trace`），若 `torch.export` 失败请改用 `torch.export.export(...)` 保存为 `.pt2` 后再转换。
 - `torch.load` 加载 `.pt` 时会执行 pickle，请只转换来源可信的模型文件。
 
 ### 2.7 自动化压力测试 (`stress`)
@@ -382,7 +384,7 @@ QEMU_TEST_SCRIPT = (
 测试命令：
 
 ```bash
-# 命令格式：tflite_cli.py stress {run,compare,extract} ...
+# 命令格式：tflite_cli.py stress [-h] {run,compare,extract} ...
 
 # 递归测试一个模型目录（codegen -> 上板 -> QEMU -> 比对）
 # --fpga-log 指定 minicom 串口日志（也可在 stress.py 顶部直接给 FPGA_LOG 赋值）
@@ -398,6 +400,9 @@ $ python tflite_cli.py stress run ./generated_project --skip-codegen
 # 离线对比两份日志 / 截取 Output tensor
 $ python tflite_cli.py stress compare qemu.log fpga.log
 $ python tflite_cli.py stress extract qemu.log -o qemu.golden.log
+
+# 简写：也接受省略 stress 的旧写法（等价于 stress run/compare/extract）
+$ python tflite_cli.py run ./models/ --fpga-log /path/to/uart.log
 ```
 
 工作流程：

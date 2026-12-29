@@ -2028,8 +2028,9 @@ def command_extract(args: argparse.Namespace) -> int:
 # Command line
 # ---------------------------------------------------------------------------
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        prog=prog,
         description="NACC TFLite automated test framework (QEMU golden vs FPGA test)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
@@ -2037,12 +2038,13 @@ def build_parser() -> argparse.ArgumentParser:
             "  %(prog)s run model.tflite\n"
             "  %(prog)s run ./models/\n"
             "  %(prog)s run ./models/ --dry-run\n"
+            "  %(prog)s run ./models/ --fpga-log /path/to/uart.log\n"
             "  %(prog)s run ./generated_project --skip-codegen\n"
             "  %(prog)s compare qemu.log fpga.log\n"
             "  %(prog)s extract qemu.log -o qemu.golden.log\n"
             "\n"
             "Advanced settings (timeouts, relative tolerance, log clearing, "
-            "paths, etc.) are at the top of the script.\n"
+            "paths, etc.) are at the top of stress.py.\n"
             "The FPGA log path can also be assigned to the FPGA_LOG "
             "variable at the top of stress.py.\n"
         ),
@@ -2100,10 +2102,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Optional[Sequence[str]] = None,
+         prog: Optional[str] = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
-    parser = build_parser()
+    parser = build_parser(prog)
     if not argv:
         parser.print_help()
         return 1
