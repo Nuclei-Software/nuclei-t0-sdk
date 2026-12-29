@@ -425,7 +425,7 @@ extern volatile unsigned long CpuIRegionBase;
  * For example, if your cpu has 4 harts, and hartid start from 3, so the __HARTID_OFFSET should set to 3.
  * Which means hartid 3-6 means hart index 0-3, this is useful for the timer software interrupt and timer interrupt trigger register location
  */
-#define __HARTID_OFFSET             2
+#define __HARTID_OFFSET             0
 #endif
 
 /* Define boot hart id */
