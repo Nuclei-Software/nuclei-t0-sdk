@@ -30,6 +30,8 @@ Common commands (through the tflite-tools CLI):
   python3 tflite_cli.py stress run ./models/
   python3 tflite_cli.py stress run ./models/ --dry-run
   python3 tflite_cli.py stress run ./generated_project --skip-codegen
+  python3 tflite_cli.py stress run ./models/ --retry 2
+  python3 tflite_cli.py stress retest ./models/auto_test_reports/<timestamp>
   python3 tflite_cli.py stress compare qemu.log fpga.log
   python3 tflite_cli.py stress extract qemu.log -o qemu.golden.log
 
@@ -883,13 +885,114 @@ def safe_name(text: str, limit: int = 120) -> str:
     return (name or "model")[:limit]
 
 
-def report_subdir_name(model: Path, input_root: Path, index: int) -> str:
+def report_subdir_name(model: Path, input_root: Path, index: int,
+                       attempt: int = 1) -> str:
     try:
         rel = model.relative_to(input_root)
     except ValueError:
         rel = Path(model.name)
     stem = safe_name(str(rel.with_suffix("")).replace(os.sep, "__"))
-    return "%03d_%s" % (index, stem)
+    name = "%03d_%s" % (index, stem)
+    if attempt > 1:
+        name += "_retry%d" % (attempt - 1)
+    return name
+
+
+# Statuses that are re-run by `--retry` / `stress retest`.
+RETESTABLE_STATUSES = ("FAIL", "ERROR")
+
+
+def needs_retest(item: Dict[str, Any]) -> bool:
+    """True when a result entry should be re-run (FAIL or ERROR)."""
+    return str(item.get("status") or "ERROR") in RETESTABLE_STATUSES
+
+
+def _report_has_failures(report_dir: Path) -> bool:
+    try:
+        return any(needs_retest(item) for item in load_summary(report_dir))
+    except ValueError:
+        return False
+
+
+def _newest_report_in_root(root: Path) -> Optional[Path]:
+    """Return the report dir to use under `root`.
+
+    Reports that still contain FAIL/ERROR entries win over reports with
+    nothing to retest (a --dry-run plan or a fully passing retest report).
+    The `latest` link wins whenever it is in the winning group.
+    """
+    candidates: List[Path] = []
+    latest = root / "latest"
+    latest_dir: Optional[Path] = None
+    if (latest / "summary.json").is_file():
+        latest_dir = latest.resolve()
+    for sub in root.glob("*"):
+        if sub.is_dir() and (sub / "summary.json").is_file():
+            resolved = sub.resolve()
+            if resolved not in candidates:
+                candidates.append(resolved)
+    if not candidates:
+        return None
+
+    failing = [c for c in candidates if _report_has_failures(c)]
+    if failing:
+        if latest_dir is not None and latest_dir in failing:
+            return latest_dir
+        failing.sort(key=lambda p: ((p / "summary.json").stat().st_mtime,
+                                    p.name))
+        return failing[-1]
+
+    if latest_dir is not None:
+        return latest_dir
+    candidates.sort(key=lambda p: ((p / "summary.json").stat().st_mtime,
+                                   p.name))
+    return candidates[-1]
+
+def resolve_report_dir(report: Path) -> Path:
+    """Resolve the report directory that holds summary.json.
+
+    Accepts:
+      * a report directory (``.../auto_test_reports/<timestamp>``),
+      * its ``summary.json`` file,
+      * the report root (``.../auto_test_reports``) - then ``latest`` is used
+        when present, otherwise the newest subdirectory with a summary.json,
+      * a working directory that contains ``auto_test_reports/``
+        (e.g. ``./stress`` when the reports live in ``./stress/auto_test_reports``).
+    """
+    path = Path(report).expanduser()
+    if path.is_file() and path.name == "summary.json":
+        return path.parent.resolve()
+    if (path / "summary.json").is_file():
+        return path.resolve()
+
+    found = _newest_report_in_root(path)
+    if found is not None:
+        return found
+
+    nested = path / REPORT_DIR_NAME
+    if nested.is_dir():
+        found = _newest_report_in_root(nested)
+        if found is not None:
+            return found
+
+    raise ValueError(
+        "summary.json not found in %s (pass a report directory such as "
+        ".../auto_test_reports/<timestamp>, the auto_test_reports root, or "
+        "the working directory that contains auto_test_reports/)" % path)
+
+
+def load_summary(report_dir: Path) -> List[Dict[str, Any]]:
+    """Load summary.json written by a previous run."""
+    path = Path(report_dir) / "summary.json"
+    if not path.is_file():
+        raise ValueError("summary.json not found in: %s" % report_dir)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError("invalid summary.json in %s: %s" % (report_dir, exc))
+    if not isinstance(data, list):
+        raise ValueError("unexpected summary.json format in: %s" % report_dir)
+    return data
 
 
 def block_meta(block: Optional[OutputBlock], path: Optional[Path]) -> Dict[str, Any]:
@@ -1275,11 +1378,15 @@ def process_model(
     model: Path,
     index: int,
     total: int,
+    attempt: int = 1,
 ) -> Dict[str, Any]:
     started = time.monotonic()
     project = resolve_project(model)
-    out_dir = cfg.report_dir / report_subdir_name(model, cfg.input_root, index)
+    out_dir = cfg.report_dir / report_subdir_name(
+        model, cfg.input_root, index, attempt)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if attempt > 1:
+        print("  [retry %d] attempt %d for %s" % (attempt - 1, attempt, model))
 
     try:
         display_name = str(model.relative_to(cfg.input_root))
@@ -1292,6 +1399,8 @@ def process_model(
         "display_name": display_name,
         "project": str(project),
         "status": "ERROR",
+        "attempt": attempt,
+        "attempts": attempt,
         "stage": "init",
         "error": None,
         "codegen": None,
@@ -1424,7 +1533,7 @@ def write_summary(results: Sequence[Dict[str, Any]], report_dir: Path) -> None:
         encoding="utf-8",
     )
     fields = [
-        "index", "model", "project", "status", "stage", "error",
+        "index", "model", "project", "status", "attempts", "stage", "error",
         "golden_values", "test_values", "compared", "mismatch_count",
         "max_abs_diff", "duration_s", "report_dir",
     ]
@@ -1440,6 +1549,7 @@ def write_summary(results: Sequence[Dict[str, Any]], report_dir: Path) -> None:
                 "model": item.get("model"),
                 "project": item.get("project"),
                 "status": item.get("status"),
+                "attempts": item.get("attempts", 1),
                 "stage": item.get("stage"),
                 "error": item.get("error") or "",
                 "golden_values": golden.get("value_count", ""),
@@ -1453,6 +1563,9 @@ def write_summary(results: Sequence[Dict[str, Any]], report_dir: Path) -> None:
 
     # Only maintain the latest link for the default auto_test_reports/ directory.
     if report_dir.parent.name != REPORT_DIR_NAME:
+        return
+    # Do not point `latest` at a dry-run plan: nothing was executed.
+    if results and all(str(item.get("status")) == "DRY-RUN" for item in results):
         return
     latest = report_dir.parent / "latest"
     try:
@@ -1815,6 +1928,37 @@ def print_summary(
     print(render_summary(results, report_dir))
 
 
+def run_models(cfg: Config, models: Sequence[Path],
+               retry: int = 0) -> List[Dict[str, Any]]:
+    """Run all models, then retry FAIL/ERROR ones up to `retry` extra rounds."""
+    results: List[Dict[str, Any]] = []
+    total = len(models)
+    for index, model in enumerate(models, 1):
+        result = process_model(cfg, model, index, total)
+        results.append(result)
+        write_summary(results, cfg.report_dir)
+
+    retry_left = max(0, int(retry))
+    attempt = 2
+    while retry_left > 0:
+        pending = [i for i, item in enumerate(results) if needs_retest(item)]
+        if not pending:
+            break
+        print("\n===== retry %d: %d FAIL/ERROR model(s) =====" % (
+            attempt - 1, len(pending)))
+        for slot in pending:
+            prev = results[slot]
+            result = process_model(cfg, Path(prev["model"]), prev["index"],
+                                   total, attempt=attempt)
+            result["source_index"] = prev["index"]
+            results[slot] = result
+            write_summary(results, cfg.report_dir)
+        retry_left -= 1
+        attempt += 1
+
+    return results
+
+
 def command_run(args: argparse.Namespace) -> int:
     input_path = Path(args.input)
     models = discover_models(
@@ -1842,12 +1986,100 @@ def command_run(args: argparse.Namespace) -> int:
         print("preflight failed: %s" % exc, file=sys.stderr)
         return 1
 
-    results: List[Dict[str, Any]] = []
-    for index, model in enumerate(models, 1):
-        result = process_model(cfg, model, index, len(models))
-        results.append(result)
-        write_summary(results, cfg.report_dir)
+    results = run_models(cfg, models, retry=getattr(args, "retry", 0))
+    write_summary(results, cfg.report_dir)
+    print_summary(results, cfg.report_dir)
+    return 0 if all(
+        item["status"] in {"PASS", "DRY-RUN"} for item in results
+    ) else 1
 
+
+def command_retest(args: argparse.Namespace) -> int:
+    """Re-run only the FAIL/ERROR entries of an existing report."""
+    requested = Path(args.report).expanduser()
+    try:
+        source_dir = resolve_report_dir(requested)
+    except ValueError as exc:
+        print("retest error: %s" % exc, file=sys.stderr)
+        return 1
+    if source_dir != requested.resolve():
+        print("Using report: %s" % source_dir)
+
+    try:
+        items = load_summary(source_dir)
+    except ValueError as exc:
+        print("retest error: %s" % exc, file=sys.stderr)
+        return 1
+
+    failed = [item for item in items if needs_retest(item)]
+    if not failed:
+        counts: Dict[str, int] = {}
+        for item in items:
+            key = str(item.get("status") or "ERROR")
+            counts[key] = counts.get(key, 0) + 1
+        detail = ", ".join("%s=%d" % (key, counts[key]) for key in sorted(counts))
+        print("Nothing to retest: no FAIL/ERROR entries in %s%s" % (
+            source_dir, " (%s)" % detail if detail else ""))
+        return 0
+
+    models: List[Path] = []
+    synthetic = False
+    for item in failed:
+        model = Path(str(item.get("model") or ""))
+        project = Path(str(item.get("project") or model.parent))
+        if not model.exists():
+            # A --skip-codegen report stores a synthetic .tflite path; rebuild
+            # it from the generated project when possible.
+            try:
+                stem = project_test_stem(project)
+            except RuntimeError:
+                stem = None
+            if stem:
+                model = project / (stem + ".tflite")
+                synthetic = True
+            else:
+                print("  warning: model not found, skipped: %s" % model,
+                      file=sys.stderr)
+                continue
+        models.append(model)
+
+    if not models:
+        print("retest error: none of the recorded models exist", file=sys.stderr)
+        return 1
+
+    input_root = Path(os.path.commonpath([str(p.parent) for p in models]))
+    retest_args = argparse.Namespace(
+        skip_codegen=bool(args.skip_codegen or synthetic),
+        atol=args.atol,
+        dry_run=args.dry_run,
+        fpga_log=args.fpga_log,
+        report_dir=None,
+    )
+    try:
+        cfg = build_config(retest_args, input_root)
+    except Exception as exc:
+        print("configuration error: %s" % exc, file=sys.stderr)
+        return 1
+
+    report_root = (Path(args.report_dir) if args.report_dir
+                   else source_dir.parent)
+    cfg.report_dir = report_root / (
+        datetime.now().strftime("%Y%m%d_%H%M%S") + "_retest")
+
+    print("Retest source report: %s" % source_dir)
+    print("Retest model count: %d (of %d total)" % (len(models), len(items)))
+    print("Retest report directory: %s" % cfg.report_dir)
+    print("GDBREMOTE: %s" % FPGA_GDBREMOTE)
+    if cfg.fpga_log is not None:
+        print("FPGA log: %s" % cfg.fpga_log)
+
+    try:
+        preflight(cfg)
+    except Exception as exc:
+        print("preflight failed: %s" % exc, file=sys.stderr)
+        return 1
+
+    results = run_models(cfg, models, retry=getattr(args, "retry", 0))
     write_summary(results, cfg.report_dir)
     print_summary(results, cfg.report_dir)
     return 0 if all(
@@ -2040,6 +2272,8 @@ def build_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
             "  %(prog)s run ./models/ --dry-run\n"
             "  %(prog)s run ./models/ --fpga-log /path/to/uart.log\n"
             "  %(prog)s run ./generated_project --skip-codegen\n"
+            "  %(prog)s run ./models/ --retry 2\n"
+            "  %(prog)s retest ./models/auto_test_reports/<timestamp>\n"
             "  %(prog)s compare qemu.log fpga.log\n"
             "  %(prog)s extract qemu.log -o qemu.golden.log\n"
             "\n"
@@ -2083,7 +2317,40 @@ def build_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
                             "<input dir>/auto_test_reports)")
     run_p.add_argument("--atol", type=float, default=DEFAULT_ATOL,
                        help="absolute tolerance (default %(default)s; exact match)")
+    run_p.add_argument("--retry", type=int, default=0,
+                       help="retry FAIL/ERROR models up to N extra rounds "
+                            "(default: 0)")
     run_p.set_defaults(func=command_run)
+
+    retest_p = sub.add_parser(
+        "retest",
+        help="re-run only the FAIL/ERROR models of an existing report",
+        description=(
+            "Read summary.json from a previous report directory and run only "
+            "the FAIL/ERROR entries again, writing a new *_retest report."
+        ),
+    )
+    retest_p.add_argument(
+        "report",
+        help="previous report directory (contains summary.json), the "
+             "auto_test_reports root, or a work dir containing "
+             "auto_test_reports/ (the newest report is used)")
+    retest_p.add_argument("--retry", type=int, default=0,
+                          help="retry still failing models up to N extra "
+                               "rounds (default: 0)")
+    retest_p.add_argument("--skip-codegen", action="store_true",
+                          help="reuse the existing generated projects")
+    retest_p.add_argument("--dry-run", action="store_true",
+                          help="print the plan only; do not execute commands")
+    retest_p.add_argument("--fpga-log", default=None,
+                          help="minicom/UART log file of the board run "
+                               "(default: FPGA_LOG in stress.py)")
+    retest_p.add_argument("--report-dir", default=None,
+                          help="report root directory (default: next to the "
+                               "source report)")
+    retest_p.add_argument("--atol", type=float, default=DEFAULT_ATOL,
+                          help="absolute tolerance (default %(default)s; exact match)")
+    retest_p.set_defaults(func=command_retest)
 
     compare_p = sub.add_parser("compare", help="compare two logs offline")
     compare_p.add_argument("golden", help="QEMU golden log")
@@ -2110,7 +2377,7 @@ def main(argv: Optional[Sequence[str]] = None,
     if not argv:
         parser.print_help()
         return 1
-    commands = {"run", "compare", "extract"}
+    commands = {"run", "retest", "compare", "extract"}
     if argv[0] not in commands and argv[0] not in {"-h", "--help"}:
         argv = ["run", *argv]
     args = parser.parse_args(argv)

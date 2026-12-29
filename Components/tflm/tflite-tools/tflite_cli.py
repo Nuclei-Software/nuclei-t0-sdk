@@ -212,7 +212,7 @@ def main():
         sys.exit(stress_main(argv[1:], prog=stress_prog))
     # Convenience: "tflite_cli.py run|compare|extract ..." is treated as
     # "tflite_cli.py stress run|compare|extract ...".
-    if argv and argv[0] in ('run', 'compare', 'extract'):
+    if argv and argv[0] in ('run', 'retest', 'compare', 'extract'):
         sys.exit(stress_main(argv, prog=stress_prog))
 
     parser = argparse.ArgumentParser(
@@ -383,8 +383,8 @@ def main():
     sp = sub.add_parser(
         'stress', add_help=False,
         help='Run the NACC automatic stress test (codegen + board + QEMU cmp): '
-             'stress run <model|dir>, stress compare <golden> <test>, '
-             'stress extract <log>')
+             'stress run <model|dir>, stress retest <report>, '
+             'stress compare <golden> <test>, stress extract <log>')
     sp.set_defaults(func=cmd_stress)
 
     args = parser.parse_args()

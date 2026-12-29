@@ -384,7 +384,7 @@ QEMU_TEST_SCRIPT = (
 测试命令：
 
 ```bash
-# 命令格式：tflite_cli.py stress [-h] {run,compare,extract} ...
+# 命令格式：tflite_cli.py stress [-h] {run,retest,compare,extract} ...
 
 # 递归测试一个模型目录（codegen -> 上板 -> QEMU -> 比对）
 # --fpga-log 指定 minicom 串口日志（也可在 stress.py 顶部直接给 FPGA_LOG 赋值）
@@ -396,6 +396,13 @@ $ python tflite_cli.py stress run ./models/ --dry-run
 
 # 复用已生成工程，跳过 codegen
 $ python tflite_cli.py stress run ./generated_project --skip-codegen
+
+# 自动复测：首轮结束后对 FAIL/ERROR 的模型再跑 --retry 轮（每轮只重跑仍未通过的）
+$ python tflite_cli.py stress run ./models/ --retry 2
+
+# 单独复测：读取上次报表 summary.json，只重跑 FAIL/ERROR 的模型，结果写入新的 *_retest 报表
+$ python tflite_cli.py stress retest ./models/auto_test_reports/20261225_100000 \
+      --fpga-log /path/to/uart.log --retry 1
 
 # 离线对比两份日志 / 截取 Output tensor
 $ python tflite_cli.py stress compare qemu.log fpga.log
@@ -414,3 +421,20 @@ $ python tflite_cli.py run ./models/ --fpga-log /path/to/uart.log
 5. 执行内置的 `QEMU_TEST_SCRIPT`（`make ... clean && make ... run_qemu`）得到 golden 输出；
 6. 逐值比对（默认精确相等，可用 `--atol` 放宽容差），在输入模型/目录下生成
    `auto_test_reports/<时间戳>/` 报表。
+
+复测（FAIL/ERROR 重跑）：
+
+- **`run --retry N`**：首轮全部跑完后，自动对状态为 `FAIL`/`ERROR` 的模型再跑，最多 N 轮；
+  某轮全部 PASS 即提前停止。复测产物写到同一报表目录下的 `<NNN>_<模型>_retry<K>/` 子目录，
+  `summary.json` / `summary.csv` 中的 `attempts` 记录最终重试次数。
+- **`retest <报表>`**：离线复测。读取对应 `summary.json`，只挑出 `FAIL`/`ERROR` 的条目重新运行，
+  结果写入同级的新目录 `<时间戳>_retest/`（可用 `--report-dir` 指定根目录，`--dry-run` 仅打印计划）。
+  同样支持 `--retry N`、`--atol`、`--fpga-log`、`--skip-codegen`。
+  `<报表>` 可以传：
+  - 具体报表目录：`.../auto_test_reports/20261225_100000`
+  - 报表根目录：`.../auto_test_reports`（自动使用 `latest` 链接，否则取最新时间戳的子目录，并打印所选目录）
+  - `summary.json` 文件路径
+  - 模型工作目录（如 `./stress`）：自动查找其中的 `auto_test_reports/` 并按上面的规则选取报表
+  - 自动选取时会优先选择**仍含 `FAIL`/`ERROR` 的报表**（`--dry-run` 生成的空计划或全部通过的 retest 报表会被跳过），
+    因此先 `--dry-run` 再正式复测不会误选到 dry-run 生成的报表；dry-run 也不会更新 `latest` 链接
+- 只有 `FAIL`、`ERROR` 会被复测；`PASS` 和 `DRY-RUN` 不会重跑。
