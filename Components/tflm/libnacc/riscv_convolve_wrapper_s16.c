@@ -69,6 +69,13 @@ riscv_nmsis_nn_status riscv_convolve_wrapper_s16(const nmsis_nn_context *ctx,
 {
 
     conv_s16_layer_num++;
+
+    // Note: grouped int16 convolution is not supported by the scalar kernel either
+    if (input_dims->c != filter_dims->c) {
+        NSDK_DEBUG("conv s16 not support group conv!\r\n");
+        return RISCV_NMSIS_NN_ARG_ERROR;
+    }
+
 #if defined(NACC_SUPPORT_INT16) && defined(NACC_CONV_ALT)
   extern void nacc_clk_en_and_rst(void);
   /* Indicate type of bias data. True means int32 else int64 */
@@ -108,12 +115,6 @@ riscv_nmsis_nn_status riscv_convolve_wrapper_s16(const nmsis_nn_context *ctx,
 
     nacc_hdl.Broadcast.data_in_type = 1;
     nacc_hdl.Broadcast.data_out_type = 1;
-
-    // Note: nacc not support group convolution present
-    if (input_dims->c != filter_dims->c) {
-        NSDK_DEBUG("conv not support group conv, fall back to scalar!\r\n");
-        goto scalar_handler;
-    }
 
     // Note: nacc Conv2D only support pad_x <= 5 && pad_y <=5
     if (conv_params->padding.h > 5 || conv_params->padding.w > 5) {
